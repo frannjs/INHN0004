@@ -2,6 +2,9 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { COURSE_CONFIG } from '../src/data/course';
+import { CUSTOM_CHAPTERS } from '../src/data/courseComponents';
+import { CHAPTERS, GLOBAL_SYMBOL_DICTIONARY } from '../src/data/syllabus';
 
 const progress = vi.hoisted(() => ({
   load: vi.fn(),
@@ -27,7 +30,14 @@ vi.mock('../src/chapters/PublishedChapter', () => ({
 
 import { App } from '../src/App';
 
-const position = { page_key: 'ch07', section_id: 'sec-7-2', section_progress: 2500 };
+const markdownChapters = CHAPTERS.filter((c) => !(c.id in CUSTOM_CHAPTERS) && c.sections.length >= 2);
+const savedChapter = markdownChapters[0];
+const otherChapter = markdownChapters[1];
+const penultimateChapter = CHAPTERS[CHAPTERS.length - 2];
+const finalChapter = CHAPTERS[CHAPTERS.length - 1];
+const savedSectionId = savedChapter.sections[1].id;
+const otherSectionId = otherChapter.sections[1].id;
+const position = { page_key: savedChapter.id, section_id: savedSectionId, section_progress: 2500 };
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/');
@@ -45,14 +55,14 @@ test('the signed-in Preface offers a link back to the saved chapter and section 
   window.history.replaceState({ readerPosition: { userId: 'reader', position } }, '', '/');
   const { prototype } = HTMLElement;
   vi.spyOn(prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    const index = Number(this.id.split('-').at(-1));
+    const index = savedChapter.sections.findIndex((s) => s.id === this.id) + 1;
     return new DOMRect(0, index * 800, 100, 100);
   });
   const scroll = vi.spyOn(window, 'scrollTo');
   render(<App userId="reader" />);
-  expect(screen.getByText('Preface & Course Map')).toBeTruthy();
+  expect(screen.getByText(COURSE_CONFIG.preface.eyebrow)).toBeTruthy();
   fireEvent.click(await screen.findByRole('link', { name: 'Resume reading' }));
-  expect(await screen.findByRole('heading', { name: 'ch07' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: savedChapter.id })).toBeTruthy();
   expect(progress.load).toHaveBeenCalledWith('reader', expect.any(AbortSignal));
   const lastScroll = scroll.mock.lastCall?.[0] as ScrollToOptions | undefined;
   expect(lastScroll?.behavior).toBe('instant');
@@ -61,11 +71,11 @@ test('the signed-in Preface offers a link back to the saved chapter and section 
 });
 
 test('an explicit chapter link takes precedence over the stored chapter', async () => {
-  window.history.replaceState(null, '', '/?page=ch09#sec-9-2');
+  window.history.replaceState(null, '', `/?page=${otherChapter.id}#${otherSectionId}`);
   const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
   render(<App userId="reader" />);
-  expect(await screen.findByRole('heading', { name: 'ch09' })).toBeTruthy();
-  expect(scroll.mock.contexts).toContain(document.getElementById('sec-9-2'));
+  expect(await screen.findByRole('heading', { name: otherChapter.id })).toBeTruthy();
+  expect(scroll.mock.contexts).toContain(document.getElementById(otherSectionId));
   expect(progress.load).not.toHaveBeenCalled();
 });
 
@@ -73,14 +83,14 @@ test('a new account in the same tab only offers its own reading position', async
   window.history.replaceState({
     readerPosition: {
       userId: 'previous-reader',
-      position: { page_key: 'ch09', section_id: null, section_progress: 0 },
+      position: { page_key: otherChapter.id, section_id: null, section_progress: 0 },
     },
-  }, '', '/?page=ch09');
+  }, '', `/?page=${otherChapter.id}`);
   render(<App userId="reader" />);
-  expect(screen.getByText('Preface & Course Map')).toBeTruthy();
+  expect(screen.getByText(COURSE_CONFIG.preface.eyebrow)).toBeTruthy();
   fireEvent.click(await screen.findByRole('link', { name: 'Resume reading' }));
-  expect(await screen.findByRole('heading', { name: 'ch07' })).toBeTruthy();
-  expect(window.location.search).toBe('?page=ch07');
+  expect(await screen.findByRole('heading', { name: savedChapter.id })).toBeTruthy();
+  expect(window.location.search).toBe(`?page=${savedChapter.id}`);
   expect(progress.load).toHaveBeenCalledWith('reader', expect.any(AbortSignal));
   expect(progress.record).not.toHaveBeenCalled();
 });
@@ -88,27 +98,29 @@ test('a new account in the same tab only offers its own reading position', async
 test('a guest opens the Preface by default without notes or saved-position loading, and can sign in', () => {
   const signIn = vi.fn().mockResolvedValue(undefined);
   render(<App onSignIn={signIn} />);
-  expect(screen.getByText('Preface & Course Map')).toBeTruthy();
+  expect(screen.getByText(COURSE_CONFIG.preface.eyebrow)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Notes' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   expect(progress.load).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Symbols' }));
-  expect(screen.getByRole('heading', { name: 'Symbol Dictionary' })).toBeTruthy();
+  if (GLOBAL_SYMBOL_DICTIONARY.length > 0) {
+    fireEvent.click(screen.getByRole('button', { name: 'Symbols' }));
+    expect(screen.getByRole('heading', { name: COURSE_CONFIG.symbolDictionary?.title ?? 'Symbol Dictionary' })).toBeTruthy();
+  }
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
   expect(signIn).toHaveBeenCalledOnce();
 });
 
 test('leaving the chapter records its place and reference pages leave it alone', async () => {
-  window.history.replaceState(null, '', '/?page=ch07');
+  window.history.replaceState(null, '', `/?page=${savedChapter.id}`);
   let scroll = 0;
   vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => scroll);
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    const index = Number(this.id.split('-').at(-1));
+    const index = savedChapter.sections.findIndex((s) => s.id === this.id) + 1;
     return new DOMRect(0, index * 800 - scroll, 100, 100);
   });
   render(<App userId="reader" />);
   scroll = 1800;
-  fireEvent.click(screen.getByRole('button', { name: 'Symbols' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Syllabus' }));
   expect(progress.record).toHaveBeenLastCalledWith(position);
   expect(progress.record).toHaveBeenCalledTimes(2);
   fireEvent(window, new Event('pagehide'));
@@ -117,12 +129,12 @@ test('leaving the chapter records its place and reference pages leave it alone',
 });
 
 test('the next-chapter link opens the next chapter and saves that visit', async () => {
-  window.history.replaceState(null, '', '/?page=ch14');
+  window.history.replaceState(null, '', `/?page=${penultimateChapter.id}`);
   render(<App userId="reader" />);
   fireEvent.click(screen.getByRole('link', { name: /^Next chapter/ }));
-  expect(await screen.findByRole('heading', { name: 'ch15' })).toBeTruthy();
-  expect(window.location.search).toBe('?page=ch15');
+  expect(await screen.findByRole('heading', { name: finalChapter.id })).toBeTruthy();
+  expect(window.location.search).toBe(`?page=${finalChapter.id}`);
   expect(document.activeElement).toBe(screen.getByRole('main'));
   expect(screen.queryByRole('link', { name: /^Next chapter/ })).toBeNull();
-  expect(progress.record.mock.lastCall?.[0].page_key).toBe('ch15');
+  expect(progress.record.mock.lastCall?.[0].page_key).toBe(finalChapter.id);
 });

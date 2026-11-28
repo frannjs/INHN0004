@@ -34,7 +34,7 @@ function computeTotient(n: number): number {
 }
 
 /**
- * Exact TUM Tabular Extended Euclidean Algorithm (Slides pp. 14-18 & Sheet 10 Ex. 10.1):
+ * Tabular Extended Euclidean Algorithm:
  * Maintains d = gcd(a, b) = alpha * a + beta * b on every row, stopping at b mod a == 0
  * with (alpha, beta) = (1, 0), and propagating upward via alpha = beta' - k * alpha', beta = alpha'.
  */

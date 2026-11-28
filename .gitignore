@@ -9,6 +9,7 @@ coverage/
 .vercel/
 /media/
 /data/
+/AGENTS.md
 /public/past_papers/
 /scripts/upload-past-exams.mjs
 /src/data/provenance.ts

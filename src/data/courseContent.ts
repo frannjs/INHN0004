@@ -1,7 +1,8 @@
 import { chapterSections, parseCourseText, type TextBlock } from '../lib/courseText';
+import { PRACTICE_CHECKPOINTS } from './practiceCheckpoints';
 
-const chapters = import.meta.glob('../chapters/content/ch*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-const sheets = import.meta.glob('../chapters/practice/sheet*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const chapters = import.meta.glob('../chapters/content/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const sheets = import.meta.glob('../chapters/practice/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 export function getChapterOutline(chapterId: string) {
   const source = chapters[`../chapters/content/${chapterId}.md`];
@@ -28,6 +29,17 @@ export function getChapterContent(chapterId: string) {
 }
 
 export function getSheetSolutions(sheet: number) {
-  const name = `../chapters/practice/sheet${String(sheet).padStart(2, '0')}`;
-  return [sheets[`${name}-graphs.md`], sheets[`${name}.md`]].filter(Boolean).flatMap(parseCourseText);
+  const configured = PRACTICE_CHECKPOINTS.find((entry) => entry.sheet === sheet)?.files;
+  if (configured?.length) {
+    return configured
+      .map((file) => sheets[`../chapters/practice/${file}`])
+      .filter(Boolean)
+      .flatMap(parseCourseText);
+  }
+  const stem = `../chapters/practice/sheet${String(sheet).padStart(2, '0')}`;
+  const splitParts = Object.keys(sheets)
+    .filter((key) => key.startsWith(`${stem}-`) && key.endsWith('.md'))
+    .sort()
+    .map((key) => sheets[key]);
+  return [...splitParts, sheets[`${stem}.md`]].filter(Boolean).flatMap(parseCourseText);
 }

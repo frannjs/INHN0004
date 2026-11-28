@@ -6,6 +6,7 @@ in isolated temp directories with atomic cache rename so parallel Manim renders 
 
 import hashlib
 import os
+import shutil
 import subprocess
 import tempfile
 import numpy as np
@@ -17,8 +18,8 @@ config.background_color = "#000000"
 CACHE_DIR = Path(__file__).resolve().parent / ".tex_svg_cache"
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
-PDFLATEX = "/Library/TeX/texbin/pdflatex"
-PDFTOCAIRO = "/opt/homebrew/bin/pdftocairo"
+PDFLATEX = os.environ.get("PDFLATEX") or shutil.which("pdflatex") or "/Library/TeX/texbin/pdflatex"
+PDFTOCAIRO = os.environ.get("PDFTOCAIRO") or shutil.which("pdftocairo") or "/opt/homebrew/bin/pdftocairo"
 
 # 3Blue1Brown mathematical palette matching book.css
 M_BLUE = "#58C4DD"

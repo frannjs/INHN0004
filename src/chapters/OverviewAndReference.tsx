@@ -1,12 +1,18 @@
 import React, { useEffect, useState } from 'react';
+import { COURSE_CONFIG } from '../data/course';
 import {
   BOOK_PARTS,
   CHAPTERS,
   GLOBAL_SYMBOL_DICTIONARY,
+  formatSyllabusHeading,
+  formatSymbolDictionaryLead,
+  matchesBookPart,
+  type ChapterMeta,
 } from '../data/syllabus';
+import { PRACTICE_CHECKPOINTS } from '../data/practiceCheckpoints';
 import { Tex } from '../components/math/Tex';
 import { CourseInline } from '../components/chapter/CourseText';
-import { EXAM_FILES, EXAM_ZIP } from '../data/pastExams';
+import { EXAM_FILES, EXAM_ZIP, getAllExamAssetFiles, getExamGroups } from '../data/pastExams';
 import { matchesNotation } from '../data/notationSearch';
 import { ChapterReadingPoints } from '../components/PracticeCheckpoint';
 import { loadExamDownloadUrls } from '../lib/examAccess';
@@ -17,22 +23,49 @@ interface OverviewProps {
   resumeReading?: { href: string; onClick: React.MouseEventHandler<HTMLAnchorElement> };
 }
 
+function SyllabusChapterList({
+  chapters,
+  onSelectChapter,
+}: {
+  chapters: readonly ChapterMeta[];
+  onSelectChapter: (id: string, sectionId?: string) => void;
+}) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {chapters.map((ch) => (
+        <React.Fragment key={ch.id}>
+          <button type="button" className="syllabus-chapter" onClick={() => onSelectChapter(ch.id)}>
+            <span className="syllabus-chapter-title">
+              <span className="syllabus-chapter-number">{ch.number}</span>{' '}
+              {ch.title}
+            </span>
+            <span className="syllabus-chapter-summary"><CourseInline text={ch.summary} /></span>
+          </button>
+          <ChapterReadingPoints chapter={ch} onSelect={onSelectChapter} />
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
 export const CourseOverviewPage: React.FC<OverviewProps> = ({ onSelectChapter, resumeReading }) => {
+  const { preface } = COURSE_CONFIG;
+  const knownParts = new Set(BOOK_PARTS.map((entry) => entry.part));
+  const ungroupedChapters = BOOK_PARTS.length > 0
+    ? CHAPTERS.filter((chapter) => !chapter.part || !knownParts.has(chapter.part))
+    : CHAPTERS;
+
   return (
     <article className="chapter-article">
       <div className="chapter-running-head">
-        <span>TUM Campus Heilbronn · Discrete Structures (INHN0004)</span>
-        <span>Complete Interactive Textbook</span>
+        <span>{preface.runningHeadLeft}</span>
+        <span>{preface.runningHeadRight}</span>
       </div>
 
-      <div className="chapter-number">Preface &amp; Course Map</div>
-      <h1 className="chapter-title">Discrete Structures</h1>
+      <div className="chapter-number">{preface.eyebrow}</div>
+      <h1 className="chapter-title">{COURSE_CONFIG.title}</h1>
 
-      <p className="chapter-lead">
-        We start with a small question. What would it take to break a rule? One carefully chosen
-        row of a truth table may be enough. By the end, we’ll be able to ask whether a whole set
-        of rules can be satisfied together, and give a proof when the answer is no.
-      </p>
+      <p className="chapter-lead"><CourseInline text={preface.lead} /></p>
 
       {resumeReading && (
         <a className="chapter-resume ctrl-btn" href={resumeReading.href} onClick={resumeReading.onClick}>
@@ -40,64 +73,49 @@ export const CourseOverviewPage: React.FC<OverviewProps> = ({ onSelectChapter, r
         </a>
       )}
 
-      <p>
-        Along the way, we’ll ask what fits into a set, where a chain of arrows can take us, and
-        whether a calculation can be undone. When a definition gets dense, try it on one object
-        first. A single ordered pair is enough to see what a relation records. Once we know how
-        to read that pair, we have something to work with when the relation is too big to list.
-      </p>
+      {preface.paragraphs.map((paragraph, index) => (
+        <p key={index}><CourseInline text={paragraph} /></p>
+      ))}
 
-      <div className="math-block plain">
-        <div className="math-block-header">
-          <span className="math-block-label">How to Study</span>
+      {preface.studyGuide && (
+        <div className="math-block plain">
+          <div className="math-block-header">
+            <span className="math-block-label">{preface.studyGuide.label}</span>
+          </div>
+          {preface.studyGuide.paragraphs.map((paragraph, index) => (
+            <p key={index}><CourseInline text={paragraph} /></p>
+          ))}
         </div>
-        <p>
-          Take one entry in a table and work out why it has that value. In a relation matrix,
-          for instance, a 1 in row <Tex math="a" /> and column <Tex math="b" /> means there is an
-          arrow from <Tex math="a" /> to <Tex math="b" />. Trace that arrow in the drawing before
-          moving on to a whole row.
-        </p>
-        <p>
-          Before opening a worked answer, try the first move on paper. If you get stuck, read
-          until you find a step you can continue from, then cover the rest again. In a proof,
-          stop at the line where an assumption is used and see what would fail without it.
-        </p>
-      </div>
+      )}
 
       <section className="section-block" style={{ marginTop: 44 }}>
         <h2 className="section-heading">
-          <span>Five-Part Syllabus</span>
+          <span>{formatSyllabusHeading(BOOK_PARTS)}</span>
         </h2>
-        <p className="practice-sequence-note">
-          The weekly practice markers show where to pause in the reading. Try the exercises
-          there, then use the worked reasoning to check the step you were unsure of.
-        </p>
+        {PRACTICE_CHECKPOINTS.length > 0 && preface.practiceSequenceNote && (
+          <p className="practice-sequence-note">
+            <CourseInline text={preface.practiceSequenceNote} />
+          </p>
+        )}
 
         {BOOK_PARTS.map((part) => {
           const partChapters = CHAPTERS.filter((chapter) => chapter.part === part.part);
+          if (!partChapters.length) return null;
           const headingId = `syllabus-part-${part.part}`;
           return (
             <section key={part.part} className="syllabus-part" aria-labelledby={headingId}>
               <h3 id={headingId} className="syllabus-part-title">{part.title}</h3>
-              <p className="syllabus-part-description">{part.description}</p>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {partChapters.map((ch) => (
-                  <React.Fragment key={ch.id}>
-                    <button type="button" className="syllabus-chapter" onClick={() => onSelectChapter(ch.id)}>
-                      <span className="syllabus-chapter-title">
-                        <span className="syllabus-chapter-number">{ch.number}</span>{' '}
-                        {ch.title}
-                      </span>
-                      <span className="syllabus-chapter-summary"><CourseInline text={ch.summary} /></span>
-                    </button>
-                    <ChapterReadingPoints chapter={ch} onSelect={onSelectChapter} />
-                  </React.Fragment>
-                ))}
-              </div>
+              <p className="syllabus-part-description"><CourseInline text={part.description} /></p>
+              <SyllabusChapterList chapters={partChapters} onSelectChapter={onSelectChapter} />
             </section>
           );
         })}
+
+        {ungroupedChapters.length > 0 && (
+          <div className={BOOK_PARTS.length > 0 ? 'syllabus-part' : undefined}>
+            <SyllabusChapterList chapters={ungroupedChapters} onSelectChapter={onSelectChapter} />
+          </div>
+        )}
       </section>
     </article>
   );
@@ -117,16 +135,39 @@ const MixedNote: React.FC<{ text: string }> = ({ text }) => {
 export const SymbolDictionaryPage: React.FC = () => {
   const [query, setQuery] = useState('');
   const filtered = GLOBAL_SYMBOL_DICTIONARY.filter((entry) => matchesNotation(entry, query));
+  const symbolConfig = COURSE_CONFIG.symbolDictionary;
+  const groups = BOOK_PARTS.length > 0
+    ? (() => {
+        const claimed = new Set<string>();
+        const partGroups = BOOK_PARTS.map((part) => {
+          const entries = filtered.filter((entry) => {
+            const match = matchesBookPart(entry.part, part);
+            if (match) claimed.add(entry.id);
+            return match;
+          });
+          return { key: part.part, title: part.title, entries };
+        }).filter((group) => group.entries.length > 0);
+        const remaining = filtered.filter((entry) => !claimed.has(entry.id));
+        if (remaining.length > 0) {
+          partGroups.push({ key: 'other', title: 'General Notation', entries: remaining });
+        }
+        return partGroups;
+      })()
+    : Array.from(new Set(filtered.map((entry) => entry.part))).map((partTitle) => ({
+        key: partTitle || 'all',
+        title: partTitle,
+        entries: filtered.filter((entry) => entry.part === partTitle),
+      }));
 
   return (
     <article className="chapter-article">
       <div className="chapter-running-head">
-        <span>Discrete Structures (INHN0004)</span>
-        <span>Notation Reference</span>
+        <span>{COURSE_CONFIG.runningHead}</span>
+        <span>{symbolConfig?.runningHeadRight ?? 'Notation Reference'}</span>
       </div>
-      <div className="chapter-number">Global Notation</div>
-      <h1 className="chapter-title">Symbol Dictionary</h1>
-      <p className="chapter-lead">Symbols, names, and meanings from all five parts.</p>
+      <div className="chapter-number">{symbolConfig?.eyebrow ?? 'Global Notation'}</div>
+      <h1 className="chapter-title">{symbolConfig?.title ?? 'Symbol Dictionary'}</h1>
+      <p className="chapter-lead">{formatSymbolDictionaryLead(BOOK_PARTS)}</p>
 
       <div className="notation-controls">
         <label className="sr-only" htmlFor="notation-search">Search the symbol dictionary</label>
@@ -152,24 +193,22 @@ export const SymbolDictionaryPage: React.FC = () => {
                 <th scope="col">Meaning</th>
               </tr>
             </thead>
-            {BOOK_PARTS.map((part) => {
-              const entries = filtered.filter((entry) => entry.part === `Part ${part.part}`);
-              if (!entries.length) return null;
-              return (
-                <tbody key={part.part}>
+            {groups.map((group) => (
+              <tbody key={group.key}>
+                {group.title && (
                   <tr className="notation-part-heading">
-                    <th scope="rowgroup" colSpan={3}>{part.title}</th>
+                    <th scope="rowgroup" colSpan={3}>{group.title}</th>
                   </tr>
-                  {entries.map((entry) => (
-                    <tr key={entry.id}>
-                      <td className="notation-symbol"><Tex math={entry.tex} /></td>
-                      <td className="symbol-read">{entry.name}</td>
-                      <td className="notation-meaning"><MixedNote text={entry.meaning} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              );
-            })}
+                )}
+                {group.entries.map((entry) => (
+                  <tr key={entry.id}>
+                    <td className="notation-symbol"><Tex math={entry.tex} /></td>
+                    <td className="symbol-read">{entry.name}</td>
+                    <td className="notation-meaning"><MixedNote text={entry.meaning} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            ))}
           </table>
         </div>
       )}
@@ -181,19 +220,13 @@ const formatSize = (bytes: number) => bytes < 1_000_000
   ? `${Math.round(bytes / 1000)} KB`
   : `${(bytes / 1_000_000).toFixed(1)} MB`;
 
-// Newest academic year first; the undated paper stays separate.
-const EXAM_GROUPS = [
-  'WS 2024/25',
-  'WS 2023/24',
-  'WS 2022/23',
-  'WS 2021/22',
-  'Undated',
-];
-const ALL_EXAM_FILES = [EXAM_ZIP.file, ...EXAM_FILES.map((exam) => exam.file)];
 const SIGNED_URL_TTL_SECONDS = 3600;
 const SIGNED_URL_REFRESH_MS = 45 * 60 * 1000;
 
 export const ExamPracticePage: React.FC<{ userId?: string }> = ({ userId }) => {
+  const allExamFiles = getAllExamAssetFiles(EXAM_FILES, EXAM_ZIP);
+  const examGroups = getExamGroups(EXAM_FILES);
+  const examConfig = COURSE_CONFIG.pastExams;
   const [reviewed, setReviewed] = useState<Set<string>>(() => new Set());
   const [saving, setSaving] = useState<Set<string>>(() => new Set());
   const [saveErrors, setSaveErrors] = useState<Set<string>>(() => new Set());
@@ -201,20 +234,25 @@ export const ExamPracticePage: React.FC<{ userId?: string }> = ({ userId }) => {
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [downloadUrls, setDownloadUrls] = useState<Map<string, string>>(() => new Map());
-  const [urlsLoading, setUrlsLoading] = useState(true);
+  const [urlsLoading, setUrlsLoading] = useState(allExamFiles.length > 0);
   const [urlsFailed, setUrlsFailed] = useState(false);
   const [urlAttempt, setUrlAttempt] = useState(0);
 
   useEffect(() => {
+    const filesToSign = getAllExamAssetFiles(EXAM_FILES, EXAM_ZIP);
+    if (!filesToSign.length) {
+      setUrlsLoading(false);
+      return;
+    }
     let active = true;
     const fetchUrls = () => {
       setUrlsLoading(true);
       setUrlsFailed(false);
-      void loadExamDownloadUrls(ALL_EXAM_FILES, SIGNED_URL_TTL_SECONDS)
+      void loadExamDownloadUrls(filesToSign, SIGNED_URL_TTL_SECONDS)
         .then((urls) => {
           if (!active) return;
           setDownloadUrls(urls);
-          if (urls.size !== ALL_EXAM_FILES.length) setUrlsFailed(true);
+          if (urls.size !== filesToSign.length) setUrlsFailed(true);
         })
         .catch(() => {
           if (active) setUrlsFailed(true);
@@ -277,22 +315,24 @@ export const ExamPracticePage: React.FC<{ userId?: string }> = ({ userId }) => {
   return (
     <article className="chapter-article">
       <div className="chapter-running-head">
-        <span>Discrete Structures (INHN0004)</span>
-        <span>Exam Archive</span>
+        <span>{COURSE_CONFIG.runningHead}</span>
+        <span>{examConfig?.runningHeadRight ?? 'Exam Archive'}</span>
       </div>
-      <div className="chapter-number">Past Papers</div>
-      <h1 className="chapter-title">Past Exams</h1>
+      <div className="chapter-number">{examConfig?.eyebrow ?? 'Past Papers'}</div>
+      <h1 className="chapter-title">{examConfig?.title ?? 'Past Exams'}</h1>
       <p className="chapter-lead">
-        Print-ready exams, retakes, and short tests grouped by academic year.
+        {examConfig?.lead ?? 'Print-ready exams, retakes, and short tests grouped by academic year.'}
       </p>
-      {downloadUrls.has(EXAM_ZIP.file) ? (
-        <a className="exam-download archive-download" href={downloadUrls.get(EXAM_ZIP.file)} download={EXAM_ZIP.file}>
-          Download all papers <span>ZIP · {formatSize(EXAM_ZIP.bytes)}</span>
-        </a>
-      ) : (
-        <span className="exam-download archive-download exam-download-disabled" aria-disabled="true">
-          {urlsLoading ? 'Preparing archive…' : 'Archive unavailable'} <span>ZIP · {formatSize(EXAM_ZIP.bytes)}</span>
-        </span>
+      {EXAM_ZIP && (
+        downloadUrls.has(EXAM_ZIP.file) ? (
+          <a className="exam-download archive-download" href={downloadUrls.get(EXAM_ZIP.file)} download={EXAM_ZIP.file}>
+            Download all papers <span>ZIP · {formatSize(EXAM_ZIP.bytes)}</span>
+          </a>
+        ) : (
+          <span className="exam-download archive-download exam-download-disabled" aria-disabled="true">
+            {urlsLoading ? 'Preparing archive…' : 'Archive unavailable'} <span>ZIP · {formatSize(EXAM_ZIP.bytes)}</span>
+          </span>
+        )
       )}
       {urlsFailed && <p className="exam-review-error exam-load-error" role="status">
         Could not prepare exam downloads. <button type="button" className="ctrl-btn" onClick={() => setUrlAttempt((attempt) => attempt + 1)}>Retry</button>
@@ -301,7 +341,7 @@ export const ExamPracticePage: React.FC<{ userId?: string }> = ({ userId }) => {
         Could not load review status. <button type="button" className="ctrl-btn" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Retry</button>
       </p>}
 
-      {EXAM_GROUPS.map((group) => (
+      {examGroups.map((group) => (
         <section className="section-block exam-year" key={group} aria-label={group}>
           <h2 className="section-heading">{group}</h2>
           <ul className="exam-list">

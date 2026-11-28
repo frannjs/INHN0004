@@ -1,13 +1,23 @@
-export const GITHUB_REPO_SLUG = 'frannjs/INHN0004';
-export const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO_SLUG}`;
-export const GITHUB_REPO_API_URL = `https://api.github.com/repos/${GITHUB_REPO_SLUG}`;
+import { COURSE_CONFIG } from '../data/course';
 
-const CACHE_KEY = `ds:github-stars:${GITHUB_REPO_SLUG}`;
+export const GITHUB_REPO_SLUG = COURSE_CONFIG.githubRepo;
+export const GITHUB_REPO_URL = GITHUB_REPO_SLUG ? `https://github.com/${GITHUB_REPO_SLUG}` : null;
+export const GITHUB_REPO_API_URL = GITHUB_REPO_SLUG ? `https://api.github.com/repos/${GITHUB_REPO_SLUG}` : null;
+
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 interface StarCacheEntry {
   count: number;
   fetchedAt: number;
+}
+
+export function getGitHubStarCacheKey(
+  repoSlug: string | null = COURSE_CONFIG.githubRepo,
+  storagePrefix: string = COURSE_CONFIG.storagePrefix,
+): string | null {
+  const cleanSlug = repoSlug?.trim();
+  if (!cleanSlug) return null;
+  return `${storagePrefix}:github-stars:${cleanSlug}`;
 }
 
 export function formatGitHubStarCount(count: number): string {
@@ -16,9 +26,14 @@ export function formatGitHubStarCount(count: number): string {
   return `${(count / 1000).toFixed(1).replace(/\.0$/, '')}k`;
 }
 
-export function readCachedGitHubStarCount(): { count: number; fresh: boolean } | null {
+export function readCachedGitHubStarCount(
+  repoSlug: string | null = COURSE_CONFIG.githubRepo,
+  storagePrefix: string = COURSE_CONFIG.storagePrefix,
+): { count: number; fresh: boolean } | null {
+  const cacheKey = getGitHubStarCacheKey(repoSlug, storagePrefix);
+  if (!cacheKey) return null;
   try {
-    const raw = window.localStorage.getItem(CACHE_KEY);
+    const raw = window.localStorage.getItem(cacheKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StarCacheEntry>;
     if (typeof parsed.count !== 'number' || !Number.isFinite(parsed.count) || parsed.count < 0) return null;
@@ -29,11 +44,18 @@ export function readCachedGitHubStarCount(): { count: number; fresh: boolean } |
   }
 }
 
-export async function fetchGitHubStarCount(signal?: AbortSignal): Promise<number | null> {
-  const cached = readCachedGitHubStarCount();
+export async function fetchGitHubStarCount(
+  signal?: AbortSignal,
+  repoSlug: string | null = COURSE_CONFIG.githubRepo,
+  storagePrefix: string = COURSE_CONFIG.storagePrefix,
+): Promise<number | null> {
+  const cleanSlug = repoSlug?.trim();
+  const cacheKey = getGitHubStarCacheKey(cleanSlug ?? null, storagePrefix);
+  if (!cleanSlug || !cacheKey) return null;
+  const cached = readCachedGitHubStarCount(cleanSlug, storagePrefix);
   if (cached?.fresh) return cached.count;
   try {
-    const response = await fetch(GITHUB_REPO_API_URL, {
+    const response = await fetch(`https://api.github.com/repos/${cleanSlug}`, {
       headers: { Accept: 'application/vnd.github+json' },
       signal,
     });
@@ -45,7 +67,7 @@ export async function fetchGitHubStarCount(signal?: AbortSignal): Promise<number
     const count = Math.floor(data.stargazers_count);
     try {
       const entry: StarCacheEntry = { count, fetchedAt: Date.now() };
-      window.localStorage.setItem(CACHE_KEY, JSON.stringify(entry));
+      window.localStorage.setItem(cacheKey, JSON.stringify(entry));
     } catch { /* Storage quota or private mode should not block rendering. */ }
     return count;
   } catch {

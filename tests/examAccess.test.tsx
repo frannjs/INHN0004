@@ -2,7 +2,10 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { EXAM_DOWNLOAD_ENDPOINT, EXAM_FILES, EXAM_ZIP } from '../src/data/pastExams';
+import { COURSE_CONFIG } from '../src/data/course';
+import { EXAM_DOWNLOAD_ENDPOINT, EXAM_FILES, EXAM_ZIP, getAllExamAssetFiles } from '../src/data/pastExams';
+import { CHAPTERS } from '../src/data/syllabus';
+import { GITHUB_REPO_URL } from '../src/lib/githubStars';
 import type { ExamDashboardUser, UserAccessRole } from '../src/lib/examAccess';
 
 const access = vi.hoisted(() => ({
@@ -44,8 +47,12 @@ vi.mock('../src/chapters/PublishedChapter', () => ({
 
 import { App } from '../src/App';
 
+const firstChapterId = CHAPTERS[0].id;
+const examHeading = COURSE_CONFIG.pastExams?.title ?? 'Past Exams';
+const prefaceEyebrow = COURSE_CONFIG.preface.eyebrow;
+
 const signedUrls = () => new Map(
-  [EXAM_ZIP.file, ...EXAM_FILES.map((exam) => exam.file)]
+  getAllExamAssetFiles(EXAM_FILES, EXAM_ZIP)
     .map((file) => [file, `${EXAM_DOWNLOAD_ENDPOINT}?file=${file}&token=abc`] as const),
 );
 
@@ -57,7 +64,7 @@ const sampleUsers = (): ExamDashboardUser[] => [
 
 beforeEach(() => {
   window.localStorage.clear();
-  window.history.replaceState(null, '', '/?page=ch01');
+  window.history.replaceState(null, '', `/?page=${firstChapterId}`);
   vi.resetAllMocks();
   access.role.mockResolvedValue('base');
   access.urls.mockResolvedValue(signedUrls());
@@ -77,33 +84,37 @@ test('base users cannot see Past Exams, ?page=exams, or /dashboard', async () =>
   window.history.replaceState(null, '', '/?page=exams');
   const view = render(<App userId="base-reader" userEmail="student@tum.de" />);
 
-  expect(screen.getByText('Preface & Course Map')).toBeTruthy();
+  expect(screen.getByText(prefaceEyebrow)).toBeTruthy();
   await waitFor(() => expect(window.location.search).toBe('?page=overview'));
-  const githubLink = await screen.findByRole<HTMLAnchorElement>('link', { name: 'Star on GitHub (42 stars)' });
-  expect(githubLink.getAttribute('href')).toBe('https://github.com/frannjs/INHN0004');
-  expect(githubLink.getAttribute('target')).toBe('_blank');
-  expect(githubLink.textContent).toContain('42');
-  expect(screen.queryByRole('button', { name: /Past Exams/i })).toBeNull();
+  if (GITHUB_REPO_URL) {
+    const githubLink = await screen.findByRole<HTMLAnchorElement>('link', { name: 'Star on GitHub (42 stars)' });
+    expect(githubLink.getAttribute('href')).toBe(GITHUB_REPO_URL);
+    expect(githubLink.getAttribute('target')).toBe('_blank');
+    expect(githubLink.textContent).toContain('42');
+  }
+  expect(screen.queryByRole('button', { name: examHeading })).toBeNull();
   expect(screen.queryByText(/Access Dashboard/i)).toBeNull();
   expect(access.urls).not.toHaveBeenCalled();
   view.unmount();
 
   window.history.replaceState(null, '', '/dashboard');
   render(<App userId="base-reader" userEmail="student@tum.de" />);
-  expect(screen.getByText('Preface & Course Map')).toBeTruthy();
+  expect(screen.getByText(prefaceEyebrow)).toBeTruthy();
   await waitFor(() => expect(window.location.pathname).toBe('/'));
   expect(window.location.search).toBe('?page=overview');
 });
 
-test('guests can read Chapter 1 while private deep links wait for sign-in', async () => {
+test('guests can read the Preface while private deep links wait for sign-in', async () => {
   for (const path of ['/?page=exams', '/dashboard']) {
     window.history.replaceState(null, '', path);
     const view = render(<App onSignIn={vi.fn().mockResolvedValue(undefined)} />);
-    expect(screen.getByText('Preface & Course Map')).toBeTruthy();
+    expect(screen.getByText(prefaceEyebrow)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
-    const githubLink = await screen.findByRole<HTMLAnchorElement>('link', { name: 'Star on GitHub (42 stars)' });
-    expect(githubLink.getAttribute('href')).toBe('https://github.com/frannjs/INHN0004');
-    expect(screen.queryByRole('heading', { name: 'Past Exams' })).toBeNull();
+    if (GITHUB_REPO_URL) {
+      const githubLink = await screen.findByRole<HTMLAnchorElement>('link', { name: 'Star on GitHub (42 stars)' });
+      expect(githubLink.getAttribute('href')).toBe(GITHUB_REPO_URL);
+    }
+    expect(screen.queryByRole('heading', { name: examHeading })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Access Dashboard' })).toBeNull();
     expect(`${window.location.pathname}${window.location.search}`).toBe(path);
     view.unmount();
@@ -117,23 +128,25 @@ test('privileged users can access Past Exams and signed links, but are blocked f
   const view = render(<App userId="priv-reader" userEmail="friend@tum.de" />);
   expect(screen.queryByRole('link', { name: /^Star on GitHub/ })).toBeNull();
 
-  const navButtons = await screen.findAllByRole('button', { name: /Past Exams/i });
+  const navButtons = await screen.findAllByRole('button', { name: new RegExp(examHeading, 'i') });
   expect(navButtons.length).toBeGreaterThan(0);
   expect(screen.queryByRole('link', { name: /^Star on GitHub/ })).toBeNull();
   expect(access.stars).not.toHaveBeenCalled();
   expect(screen.queryByText(/dashboard/i)).toBeNull();
 
   fireEvent.click(navButtons[0]);
-  expect(await screen.findByRole('heading', { name: 'Past Exams' })).toBeTruthy();
-  const zipLink = await screen.findByRole<HTMLAnchorElement>('link', { name: /Download all papers/i });
-  expect(zipLink.getAttribute('href')).toBe(`${EXAM_DOWNLOAD_ENDPOINT}?file=${EXAM_ZIP.file}&token=abc`);
+  expect(await screen.findByRole('heading', { name: examHeading })).toBeTruthy();
+  if (EXAM_ZIP) {
+    const zipLink = await screen.findByRole<HTMLAnchorElement>('link', { name: /Download all papers/i });
+    expect(zipLink.getAttribute('href')).toBe(`${EXAM_DOWNLOAD_ENDPOINT}?file=${EXAM_ZIP.file}&token=abc`);
+  }
   expect(screen.getAllByRole('link', { name: /Download PDF/i })).toHaveLength(EXAM_FILES.length);
   view.unmount();
 
-  // Visiting /dashboard directly returns privileged users to Chapter 1.
+  // Visiting /dashboard directly returns privileged users to the Preface.
   window.history.replaceState(null, '', '/dashboard');
   render(<App userId="priv-reader" userEmail="friend@tum.de" />);
-  expect(screen.getByText('Preface & Course Map')).toBeTruthy();
+  expect(screen.getByText(prefaceEyebrow)).toBeTruthy();
   await waitFor(() => expect(window.location.pathname).toBe('/'));
   expect(access.listUsers).not.toHaveBeenCalled();
 });
@@ -213,8 +226,12 @@ test('retries signed URL loading when private storage signing fails initially', 
   expect(screen.queryByRole('link', { name: /Download all papers/i })).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  const zipLink = await screen.findByRole<HTMLAnchorElement>('link', { name: /Download all papers/i });
-  expect(zipLink.getAttribute('href')).toContain(`${EXAM_DOWNLOAD_ENDPOINT}?file=${EXAM_ZIP.file}`);
+  if (EXAM_ZIP) {
+    const zipLink = await screen.findByRole<HTMLAnchorElement>('link', { name: /Download all papers/i });
+    expect(zipLink.getAttribute('href')).toContain(`${EXAM_DOWNLOAD_ENDPOINT}?file=${EXAM_ZIP.file}`);
+  } else {
+    expect((await screen.findAllByRole('link', { name: /Download PDF/i })).length).toBe(EXAM_FILES.length);
+  }
 });
 
 test('signing out from /dashboard or Past Exams clears the private URL back to the public root', async () => {

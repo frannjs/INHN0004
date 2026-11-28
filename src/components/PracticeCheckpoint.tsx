@@ -1,16 +1,21 @@
 import React, { useMemo, useState } from 'react';
 import { getSheetSolutions } from '../data/courseContent';
-import { PRACTICE_CHECKPOINTS } from '../data/practiceCheckpoints';
+import {
+  PRACTICE_CHECKPOINTS,
+  formatCheckpointLabel,
+  type PracticeCheckpoint as PracticeCheckpointItem,
+} from '../data/practiceCheckpoints';
 import type { ChapterMeta } from '../data/syllabus';
 import { CourseText } from './chapter/CourseText';
 
-function WeeklyPractice({ sheet, week }: { sheet: number; week: number }) {
+function WeeklyPractice({ checkpoint }: { checkpoint: PracticeCheckpointItem }) {
   const [open, setOpen] = useState(false);
-  const examples = useMemo(() => getSheetSolutions(sheet), [sheet]);
+  const examples = useMemo(() => getSheetSolutions(checkpoint.sheet), [checkpoint.sheet]);
+  const heading = formatCheckpointLabel(checkpoint);
   return (
     <div className="sheet-checkpoint weekly-practice">
       <div className="weekly-practice-heading">
-        <span>Week {week} · Do Sheet {sheet}</span>
+        <span>{heading}</span>
         {examples.length > 0 && <button type="button" className="ctrl-btn" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
           {open ? 'Close practice' : 'Open practice'}
         </button>}
@@ -30,10 +35,10 @@ export const PracticeCheckpoint: React.FC<{
     {PRACTICE_CHECKPOINTS.filter((checkpoint) =>
       checkpoint.chapterId === chapterId && (sectionId ? checkpoint.afterSection === sectionId : !checkpoint.afterSection)
     ).map((checkpoint) => showSolutions ? (
-      <WeeklyPractice key={checkpoint.sheet} sheet={checkpoint.sheet} week={checkpoint.week} />
+      <WeeklyPractice key={checkpoint.sheet} checkpoint={checkpoint} />
     ) : (
       <div className={`sheet-checkpoint ${compact ? 'toc-sheet-checkpoint' : ''}`} key={checkpoint.sheet}>
-        <span>Week {checkpoint.week} · Do Sheet {checkpoint.sheet}</span>
+        <span>{formatCheckpointLabel(checkpoint)}</span>
       </div>
     ))}
   </>

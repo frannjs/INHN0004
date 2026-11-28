@@ -3,10 +3,10 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import ts from 'typescript';
 import katex from 'katex';
 
-// Validate the actual JSX literals and dictionary values, including hidden solutions.
-// Rendering checks complement the mathematical review against the supplied PDFs.
+// Validate static JSX math literals, Markdown blocks, course metadata, and Symbol Dictionary entries.
 let checked = 0;
 const failures = [];
+
 function check(math, location) {
   checked++;
   try {
@@ -17,12 +17,15 @@ function check(math, location) {
   }
 }
 
-const courseTextModule = ts.transpileModule(readFileSync('src/lib/courseText.ts', 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.ESNext },
-}).outputText;
-const { parseCourseText, splitCourseInline } = await import(
-  `data:text/javascript;base64,${Buffer.from(courseTextModule).toString('base64')}`
-);
+async function importTsDataModule(path) {
+  const transpiled = ts.transpileModule(readFileSync(path, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.ESNext },
+  }).outputText;
+  return import(`data:text/javascript;base64,${Buffer.from(transpiled).toString('base64')}`);
+}
+
+const { parseCourseText, splitCourseInline } = await importTsDataModule('src/lib/courseText.ts');
+
 function checkInline(text, path) {
   splitCourseInline(text).forEach((token, index) => {
     if (index % 2 === 0) {
@@ -34,6 +37,7 @@ function checkInline(text, path) {
     }
   });
 }
+
 function checkBlocks(blocks, path) {
   for (const block of blocks) {
     switch (block.kind) {
@@ -41,7 +45,9 @@ function checkBlocks(blocks, path) {
       case 'paragraph': case 'heading': case 'quote': checkInline(block.text, path); break;
       case 'list': block.items.forEach((text) => checkInline(text, path)); break;
       case 'table':
-        if (block.rows.some((row) => row.length !== block.rows[0].length)) failures.push(`${path}: uneven column counts in table ${block.rows[0].join(' | ')}`);
+        if (block.rows.some((row) => row.length !== block.rows[0].length)) {
+          failures.push(`${path}: uneven column counts in table ${block.rows[0].join(' | ')}`);
+        }
         block.rows.flat().forEach((text) => checkInline(text, path));
         break;
       case 'practice':
@@ -53,11 +59,72 @@ function checkBlocks(blocks, path) {
     }
   }
 }
-for (const file of readdirSync('src/chapters', { recursive: true }).filter((name) => name.endsWith('.md'))) {
-  const path = `src/chapters/${file}`;
-  try { checkBlocks(parseCourseText(readFileSync(path, 'utf8')), path); }
-  catch (error) { failures.push(`${path}: ${error.message}`); }
+
+if (existsSync('src/chapters')) {
+  for (const file of readdirSync('src/chapters', { recursive: true }).filter((name) => name.endsWith('.md'))) {
+    const path = `src/chapters/${file}`;
+    try { checkBlocks(parseCourseText(readFileSync(path, 'utf8')), path); }
+    catch (error) { failures.push(`${path}: ${error.message}`); }
+  }
 }
+
+const { COURSE_CONFIG: courseConfig } = await importTsDataModule('src/data/course.ts');
+for (const text of [
+  courseConfig.preface.lead,
+  ...courseConfig.preface.paragraphs,
+  ...(courseConfig.preface.studyGuide?.paragraphs ?? []),
+  ...(courseConfig.preface.practiceSequenceNote ? [courseConfig.preface.practiceSequenceNote] : []),
+]) {
+  checkInline(text, 'src/data/course.ts');
+}
+
+const syllabusPath = 'src/data/syllabus.ts';
+const syllabusSource = ts.createSourceFile(
+  syllabusPath,
+  readFileSync(syllabusPath, 'utf8'),
+  ts.ScriptTarget.Latest,
+  true,
+  ts.ScriptKind.TS,
+);
+const syllabusPartIds = [];
+function visitSyllabus(node) {
+  if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+    if (node.name.text === 'BOOK_PARTS' && ts.isArrayLiteralExpression(node.initializer)) {
+      for (const element of node.initializer.elements) {
+        if (!ts.isObjectLiteralExpression(element)) continue;
+        for (const prop of element.properties) {
+          if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name)) continue;
+          if (prop.name.text === 'part' && ts.isStringLiteralLike(prop.initializer)) {
+            syllabusPartIds.push(prop.initializer.text);
+          } else if (['title', 'description'].includes(prop.name.text) && ts.isStringLiteralLike(prop.initializer)) {
+            checkInline(prop.initializer.text, syllabusPath);
+          }
+        }
+      }
+      return;
+    }
+    if (node.name.text === 'chapterPlan' && ts.isArrayLiteralExpression(node.initializer)) {
+      const checkObjectFields = (obj) => {
+        for (const prop of obj.properties) {
+          if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name)) continue;
+          if (['title', 'summary'].includes(prop.name.text) && ts.isStringLiteralLike(prop.initializer)) {
+            checkInline(prop.initializer.text, syllabusPath);
+          } else if (prop.name.text === 'sections' && ts.isArrayLiteralExpression(prop.initializer)) {
+            for (const sec of prop.initializer.elements) {
+              if (ts.isObjectLiteralExpression(sec)) checkObjectFields(sec);
+            }
+          }
+        }
+      };
+      for (const element of node.initializer.elements) {
+        if (ts.isObjectLiteralExpression(element)) checkObjectFields(element);
+      }
+      return;
+    }
+  }
+  ts.forEachChild(node, visitSyllabus);
+}
+visitSyllabus(syllabusSource);
 
 for (const file of readdirSync('src', { recursive: true }).filter((name) => name.endsWith('.tsx'))) {
   const path = `src/${file}`;
@@ -79,13 +146,7 @@ for (const file of readdirSync('src', { recursive: true }).filter((name) => name
   visit(source);
 }
 
-// The notation data has no runtime imports, so it can be evaluated without a build artifact.
-const dictionaryModule = ts.transpileModule(readFileSync('src/data/notation.ts', 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.ESNext },
-}).outputText;
-const { GLOBAL_SYMBOL_DICTIONARY: dictionary, NOTATION_SECTIONS: sections } = await import(
-  `data:text/javascript;base64,${Buffer.from(dictionaryModule).toString('base64')}`
-);
+const { GLOBAL_SYMBOL_DICTIONARY: dictionary, NOTATION_SECTIONS: sections } = await importTsDataModule('src/data/notation.ts');
 for (const entry of dictionary) {
   assert(entry.part && entry.name && entry.meaning, 'Missing dictionary field');
   check(entry.tex, entry.name);
@@ -95,7 +156,9 @@ for (const entry of dictionary) {
 }
 
 assert.equal(new Set(dictionary.map((entry) => entry.id)).size, dictionary.length, 'Duplicate notation IDs');
-assert.equal(new Set(dictionary.map((entry) => entry.part)).size, 5, 'Missing a course part');
+if (dictionary.length > 0 && syllabusPartIds.length > 0) {
+  assert.equal(new Set(dictionary.map((entry) => entry.part)).size, syllabusPartIds.length, 'Missing a course part');
+}
 for (const section of sections) {
   assert(dictionary.some((entry) => entry.topic === section.id), `Empty notation group: ${section.title}`);
 }
@@ -104,69 +167,61 @@ for (const entry of dictionary) {
   assert(Array.isArray(entry.aliases), `Missing search aliases: ${entry.id}`);
 }
 
-const sourceAuditModule = ts.transpileModule(readFileSync('src/data/notationSources.ts', 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.ESNext },
-}).outputText;
-const { NOTATION_SOURCE_AUDIT: sourceAudit, AUDITED_NOTATION_IDS: auditedIds, NOTATION_OMISSIONS: omissions } = await import(
-  `data:text/javascript;base64,${Buffer.from(sourceAuditModule).toString('base64')}`
-);
-const coveredIds = dictionary.flatMap((entry) => [entry.id, ...(entry.covers ?? [])]);
-assert.equal(new Set(coveredIds).size, coveredIds.length, 'Repeated coverage mapping');
-for (const omission of omissions) assert(omission.ids.length && omission.reason, 'Unexplained notation exclusion');
-const reviewedIds = [...coveredIds, ...omissions.flatMap((omission) => omission.ids)];
-assert.equal(new Set(reviewedIds).size, reviewedIds.length, 'A notation variant was both retained and excluded');
-assert.deepEqual([...reviewedIds].sort(), [...auditedIds].sort(), 'Unreviewed notation change');
 const entryFor = (id) => dictionary.find((entry) => entry.id === id || entry.covers?.includes(id));
-assert.deepEqual(Object.keys(sourceAudit).sort(), sections.map((section) => section.id).sort(), 'Unmapped notation group');
-const hasLocalSources = existsSync('data');
-for (const section of sections) {
-  const source = sourceAudit[section.id];
-  assert.equal(`Part ${source.part}`, section.part, `Incorrect source part: ${section.id}`);
-  for (const location of [source, ...(source.additionalSources ?? [])]) {
-    assert(location.pdfPages && location.file, `Missing source reference: ${section.id}`);
-    if (hasLocalSources) assert(existsSync(location.file), `Missing local source: ${section.id}`);
+let reviewedCount = 0;
+
+if (existsSync('src/data/notationSources.ts')) {
+  const {
+    NOTATION_SOURCE_AUDIT: sourceAudit,
+    AUDITED_NOTATION_IDS: auditedIds,
+    NOTATION_OMISSIONS: omissions,
+    NOTATION_AUDIT_CHECKS: auditChecks,
+  } = await importTsDataModule('src/data/notationSources.ts');
+
+  if (sourceAudit && auditedIds && omissions) {
+    const coveredIds = dictionary.flatMap((entry) => [entry.id, ...(entry.covers ?? [])]);
+    assert.equal(new Set(coveredIds).size, coveredIds.length, 'Repeated coverage mapping');
+    for (const omission of omissions) assert(omission.ids.length && omission.reason, 'Unexplained notation exclusion');
+    const reviewedIds = [...coveredIds, ...omissions.flatMap((omission) => omission.ids)];
+    reviewedCount = reviewedIds.length;
+    assert.equal(new Set(reviewedIds).size, reviewedIds.length, 'A notation variant was both retained and excluded');
+    assert.deepEqual([...reviewedIds].sort(), [...auditedIds].sort(), 'Unreviewed notation change');
+    assert.deepEqual(Object.keys(sourceAudit).sort(), sections.map((section) => section.id).sort(), 'Unmapped notation group');
+    const hasLocalSources = existsSync('data');
+    for (const section of sections) {
+      const source = sourceAudit[section.id];
+      const matchesPart = section.part === source.part || section.part === `Part ${source.part}`;
+      assert(matchesPart, `Incorrect source part: ${section.id}`);
+      for (const location of [source, ...(source.additionalSources ?? [])]) {
+        assert(location.pdfPages && location.file, `Missing source reference: ${section.id}`);
+        if (hasLocalSources) assert(existsSync(location.file), `Missing local source: ${section.id}`);
+      }
+    }
   }
-}
 
-// Keep the formerly missing set operations, and distinct meanings of overloaded symbols.
-const required = [
-  'I.sets.union', 'I.sets.intersection', 'I.sets.big-union', 'I.sets.finite-union',
-  'I.sets.family-union', 'I.sets.big-intersection', 'I.sets.family-intersection',
-  'I.sets.disjoint-union', 'I.sets.complement', 'I.sets.difference', 'I.sets.symmetric-difference',
-  'I.functions.preimage', 'I.functions.inverse', 'I.words.all-words', 'I.relations.star-closure',
-  'III.invariants.neighbourhood', 'III.families.cartesian-product', 'IV.subgroups.cayley',
-  'IV.groups.group-exponent', 'IV.modular.carmichael', 'V.boolean.join',
-  'V.connectives.big-and', 'V.connectives.big-or', 'V.normal.literal-complement',
-  'V.clauses.empty-clause', 'V.fol-semantics.update', 'V.herbrand.expansion',
-];
-for (const id of required) assert(entryFor(id), `Missing reviewed notation: ${id}`);
-
-// Logic slides, PDF p. 89: empty clause set vs. the set containing the empty clause.
-assert.equal(dictionary.find((entry) => entry.name === 'empty clause set, set containing the empty clause')?.tex.replace(/\s/g, ''),
-  '\\emptyset\\quad\\text{vs.}\\quad\\{\\emptyset\\}');
-
-const searchModule = ts.transpileModule(readFileSync('src/data/notationSearch.ts', 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.ESNext },
-}).outputText;
-const { matchesNotation } = await import(`data:text/javascript;base64,${Buffer.from(searchModule).toString('base64')}`);
-for (const [query, id] of [
-  ['∪', 'I.sets.union'], ['big U', 'I.sets.big-union'], ['∩', 'I.sets.intersection'],
-  ['⋂', 'I.sets.big-intersection'], ['upside-down U', 'I.sets.intersection'],
-  ['Γ', 'III.invariants.neighbourhood'], ['Γ', 'IV.subgroups.cayley'],
-  ['⊢', 'I.reading.derivation'], ['⪯', 'I.words.word-suffix'],
-  ['preimage', 'I.functions.preimage'], ['empty clause', 'V.clauses.empty-clause'],
-]) {
-  assert(matchesNotation(entryFor(id), query), `Cannot find ${id} using ${query}`);
-}
-assert(!matchesNotation(entryFor('I.sets.ambiguous-subset'), 'big U'),
-  'Short search terms must not match inside unrelated words');
-for (const query of ['Fibonacci', 'BFS', 'NP-complete', 'DPLL']) {
-  assert(!dictionary.some((entry) => matchesNotation(entry, query)), `Removed glossary material still appears in symbol searches: ${query}`);
+  if (auditChecks) {
+    for (const id of auditChecks.requiredIds ?? []) {
+      assert(entryFor(id), `Missing reviewed notation: ${id}`);
+    }
+    for (const { name, tex } of auditChecks.exactTexByName ?? []) {
+      assert.equal(dictionary.find((entry) => entry.name === name)?.tex.replace(/\s/g, ''), tex);
+    }
+    const { matchesNotation } = await importTsDataModule('src/data/notationSearch.ts');
+    for (const [query, id] of auditChecks.searchMustMatch ?? []) {
+      assert(matchesNotation(entryFor(id), query), `Cannot find ${id} using ${query}`);
+    }
+    for (const [query, id] of auditChecks.searchMustNotMatch ?? []) {
+      assert(!matchesNotation(entryFor(id), query), `Search term ${query} must not match ${id}`);
+    }
+    for (const query of auditChecks.excludedGlossaryQueries ?? []) {
+      assert(!dictionary.some((entry) => matchesNotation(entry, query)), `Excluded glossary term appears in symbol searches: ${query}`);
+    }
+  }
 }
 
 if (failures.length) {
   console.error(failures.join('\n\n'));
   process.exitCode = 1;
 } else {
-  console.log(`Validated ${checked} static mathematical expressions, ${dictionary.length} dictionary rows, ${reviewedIds.length} reviewed retain/exclude decisions, and symbol searches.`);
+  console.log(`Validated ${checked} static mathematical expressions, ${dictionary.length} dictionary rows, ${reviewedCount} reviewed retain/exclude decisions, and symbol searches.`);
 }

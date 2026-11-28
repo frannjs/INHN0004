@@ -111,8 +111,8 @@ export function parseCourseText(source: string): TextBlock[] {
 }
 
 export function chapterSections(source: string) {
-  return Array.from(source.matchAll(/^## (\d+)\.(\d+)\s+([^\n\r]+)$/gm), ([, chapter, section, title]) => ({
-    id: `sec-${chapter}-${section}`,
+  return Array.from(source.matchAll(/^## ([A-Za-z0-9]+)\.([A-Za-z0-9]+)\s+([^\n\r]+)$/gm), ([, chapter, section, title]) => ({
+    id: `sec-${chapter.toLowerCase()}-${section.toLowerCase()}`,
     num: `${chapter}.${section}`,
     title: title.trim(),
   }));

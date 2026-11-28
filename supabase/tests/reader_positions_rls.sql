@@ -7,7 +7,12 @@ insert into auth.users (id) values
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"10af56ab-96c9-47e0-8e8d-fadee44911b2"}', true);
 
-insert into public.reader_positions values (auth.uid(), 'ch07', 'sec-7-2', 1200);
+insert into public.reader_positions values (auth.uid(), 'lec01', 'sec-a-1', 600);
+insert into public.reader_positions values (auth.uid(), 'ch07', 'sec-7-2', 1200)
+on conflict (user_id) do update set
+  page_key = excluded.page_key,
+  section_id = excluded.section_id,
+  section_progress = excluded.section_progress;
 insert into public.reader_positions values (auth.uid(), 'ch09', 'sec-9-2', 2400)
 on conflict (user_id) do update set
   page_key = excluded.page_key,
@@ -24,6 +29,11 @@ begin
   begin
     update public.reader_positions set section_progress = -1;
     raise exception 'Invalid position accepted';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.reader_positions set page_key = '../invalid';
+    raise exception 'Malformed page_key accepted';
   exception when check_violation then null;
   end;
 end;

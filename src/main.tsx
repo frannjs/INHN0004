@@ -3,9 +3,10 @@ import ReactDOM from 'react-dom/client';
 import 'katex/dist/katex.min.css';
 import './styles/book.css';
 import { AuthSession, AuthLoading } from './components/auth/AuthSession';
+import { COURSE_CONFIG } from './data/course';
 
 function reloadAfterImportFailure() {
-  const retryKey = 'ds:app-load-retry';
+  const retryKey = `${COURSE_CONFIG.storagePrefix}:app-load-retry`;
   const bundle = new URL(import.meta.url).pathname;
   try {
     if (sessionStorage.getItem(retryKey) === bundle) return false;

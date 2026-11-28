@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import type { ChapterMeta } from '../data/syllabus';
+import { formatPartRunningHead, type ChapterMeta } from '../data/syllabus';
 import { getChapterContent } from '../data/courseContent';
 import { CourseInline, CourseText } from '../components/chapter/CourseText';
 import { PracticeCheckpoint } from '../components/PracticeCheckpoint';
@@ -10,7 +10,7 @@ export function PublishedChapter({ chapter }: { chapter: ChapterMeta }) {
   return (
     <article className="chapter-article course-chapter">
       <div className="chapter-running-head">
-        <span>Part {chapter.part}</span>
+        <span>{formatPartRunningHead(chapter.part)}</span>
         <span>{chapter.number}</span>
       </div>
       <div className="chapter-number">{chapter.number}</div>

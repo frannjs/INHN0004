@@ -9,8 +9,43 @@ export interface ExamFile {
   bytes: number;
 }
 
-export const EXAM_ZIP = { file: 'All_Past_Exams.zip', bytes: 2941792 };
+export interface ExamArchiveZip {
+  file: string;
+  bytes: number;
+}
+
+export const EXAM_STORAGE_BUCKET = 'past_papers';
+export const EXAM_ZIP: ExamArchiveZip | null = { file: 'All_Past_Exams.zip', bytes: 2941792 };
 export const EXAM_DOWNLOAD_ENDPOINT = '/api/exam-downloads';
+
+// Newest academic year first; the undated paper stays separate.
+export const EXAM_GROUPS: string[] = [
+  'WS 2024/25',
+  'WS 2023/24',
+  'WS 2022/23',
+  'WS 2021/22',
+  'Undated',
+];
+
+export function getExamGroups(
+  files: readonly ExamFile[] = EXAM_FILES,
+  configuredGroups: readonly string[] = EXAM_GROUPS,
+): string[] {
+  const present = new Set(files.map((exam) => exam.group));
+  const ordered = configuredGroups.filter((group) => present.has(group));
+  for (const { group } of files) {
+    if (!ordered.includes(group)) ordered.push(group);
+  }
+  return ordered;
+}
+
+export function getAllExamAssetFiles(
+  files: readonly ExamFile[] = EXAM_FILES,
+  zip: ExamArchiveZip | null = EXAM_ZIP,
+): string[] {
+  if (!files.length) return [];
+  return [...(zip ? [zip.file] : []), ...files.map((exam) => exam.file)];
+}
 
 export const EXAM_FILES: ExamFile[] = [
   {

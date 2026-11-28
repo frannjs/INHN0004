@@ -12,13 +12,15 @@ vi.mock('../src/lib/examAccess', () => ({
   loadExamDownloadUrls: reviews.urls,
 }));
 
-import { EXAM_FILES, EXAM_ZIP } from '../src/data/pastExams';
+import { EXAM_FILES, EXAM_ZIP, getAllExamAssetFiles } from '../src/data/pastExams';
 import { ExamPracticePage } from '../src/chapters/OverviewAndReference';
 
-const examId = 'ws2021-22-mock';
-const checkbox = () => screen.getByRole<HTMLInputElement>('checkbox', { name: /Reviewed.*WS 2021\/22.*Mock exam/ });
+const targetExam = EXAM_FILES[0];
+const checkbox = () => screen.getByRole<HTMLInputElement>('checkbox', {
+  name: `Reviewed · ${targetExam.group} · ${targetExam.title}`,
+});
 const defaultSignedUrls = () => new Map(
-  [EXAM_ZIP.file, ...EXAM_FILES.map((exam) => exam.file)]
+  getAllExamAssetFiles(EXAM_FILES, EXAM_ZIP)
     .map((file) => [file, `https://signed.example.com/${file}`] as const),
 );
 
@@ -31,13 +33,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 test('each paper has a checkbox and the saved review can be cleared', async () => {
-  reviews.load.mockResolvedValue([examId]);
+  reviews.load.mockResolvedValue([targetExam.id]);
   render(<ExamPracticePage userId="reader" />);
-  expect(screen.getAllByRole('checkbox')).toHaveLength(14);
+  expect(screen.getAllByRole('checkbox')).toHaveLength(EXAM_FILES.length);
   await waitFor(() => expect(checkbox().checked).toBe(true));
   fireEvent.click(checkbox());
   await waitFor(() => expect(checkbox().checked).toBe(false));
-  expect(reviews.save).toHaveBeenCalledWith('reader', examId, false);
+  expect(reviews.save).toHaveBeenCalledWith('reader', targetExam.id, false);
 });
 
 test('a failed save preserves the checkbox value and the reader can try again', async () => {
@@ -49,7 +51,7 @@ test('a failed save preserves the checkbox value and the reader can try again', 
   expect(checkbox().checked).toBe(false);
   fireEvent.click(checkbox());
   await waitFor(() => expect(checkbox().checked).toBe(true));
-  expect(reviews.save).toHaveBeenLastCalledWith('reader', examId, true);
+  expect(reviews.save).toHaveBeenLastCalledWith('reader', targetExam.id, true);
 });
 
 test('the checkmark appears as soon as the reader clicks it', async () => {

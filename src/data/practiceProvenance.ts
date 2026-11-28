@@ -19,3 +19,24 @@ export const PRACTICE_WEEK_REVIEW = [
   { sheet: 13, sourceYear: 2025, discussionWeek: '2026-01-26', homework: ['13.1(a,b,d,e)', '13.2'], readiness: 'The normal-form rewriting and Tseytin portion of Chapter 14.', later: '13.4 DPLL and 13.6 Horn formulas are unmarked. 13.7–13.9 are explicitly purely optional homework; 13.10–13.11 are homework/optional. None delays the mandatory homework into Chapter 15.' },
   { sheet: 14, sourceYear: 2025, discussionWeek: '2026-02-02', homework: ['14.1'], readiness: 'The resolution portion of Chapter 15.', later: '14.2–14.5 are unmarked further practice, including first-order modelling; they do not have to be completed before starting the assigned resolution homework.' },
 ];
+
+export const PRACTICE_AUDIT_CHECKS = {
+  expectedChapterCount: 15,
+  expectedWeekCount: 14,
+  sourceSheetPath: (sheet: number, sourceYear: number) => {
+    const dir = sourceYear === 2026 ? '2026_content_newest' : '2025_content';
+    return `data/${dir}/exercise sheets/ds${String(sourceYear).slice(-2)}w-hn-${String(sheet).padStart(2, '0')}.pdf`;
+  },
+  expectedEditionForSheet: (sheet: number) => (sheet <= 6 ? 2026 : 2025),
+  pinnedPlacements: [
+    { sheet: 3, chapterId: 'ch04', afterSection: 'sec-4-4', beforeSection: 'sec-4-5' },
+    { sheet: 4, chapterId: 'ch04', afterSection: 'sec-4-5', beforeSection: 'sec-4-6' },
+    { sheet: 6, chapterId: 'ch07', afterSection: 'sec-7-3' },
+    { sheet: 13, chapterId: 'ch14', afterSection: 'sec-14-3' },
+  ],
+  midChapterSheets: [6, 9, 10, 12, 14],
+  customChapterAnimations: ['relational_product', 'closure_wave'],
+  chapterTextAssertions: [
+    { chapterId: 'ch12', mustContain: ['Interactive Tabular EEA &amp; Linear Congruence Explorer', 'CRT'] },
+  ],
+};

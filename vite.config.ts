@@ -2,8 +2,26 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { defineConfig, type Connect, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { COURSE_CONFIG } from './src/data/course';
 import { EXAM_DOWNLOAD_ENDPOINT } from './src/data/pastExams';
 import { handleExamDownloads } from './server/examDownloads';
+
+function escapeHtml(text: string) {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+const courseHtmlMeta: Plugin = {
+  name: 'course-html-meta',
+  transformIndexHtml(html) {
+    return html
+      .replace('__COURSE_TITLE__', escapeHtml(COURSE_CONFIG.title))
+      .replace('__COURSE_DESCRIPTION__', escapeHtml(COURSE_CONFIG.description));
+  },
+};
 
 function examDownloadMiddleware(env: Record<string, unknown>): Connect.NextHandleFunction {
   return async (req, res) => {
@@ -44,7 +62,7 @@ const examDownloads: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [react(), examDownloads],
+  plugins: [react(), courseHtmlMeta, examDownloads],
   base: './',
   build: {
     rollupOptions: {

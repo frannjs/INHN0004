@@ -1,19 +1,86 @@
+import { COURSE_CONFIG } from './course';
 import { getChapterOutline } from './courseContent';
+
+export type BookPartId = string;
+
+export interface BookPart {
+  part: BookPartId;
+  title: string;
+  description: string;
+  runningHead?: string;
+}
 
 export interface ChapterMeta {
   id: string;
   number: string;
-  part: 'I' | 'II' | 'III' | 'IV' | 'V';
+  shortNumber?: string;
+  part?: BookPartId;
   title: string;
   summary: string;
   sections: { id: string; num: string; title: string }[];
 }
 
-export const BOOK_PARTS: {
-  part: 'I' | 'II' | 'III' | 'IV' | 'V';
-  title: string;
-  description: string;
-}[] = [
+const COUNT_WORDS: Record<number, { lower: string; title: string }> = {
+  2: { lower: 'two', title: 'Two' },
+  3: { lower: 'three', title: 'Three' },
+  4: { lower: 'four', title: 'Four' },
+  5: { lower: 'five', title: 'Five' },
+  6: { lower: 'six', title: 'Six' },
+  7: { lower: 'seven', title: 'Seven' },
+  8: { lower: 'eight', title: 'Eight' },
+  9: { lower: 'nine', title: 'Nine' },
+  10: { lower: 'ten', title: 'Ten' },
+  11: { lower: 'eleven', title: 'Eleven' },
+  12: { lower: 'twelve', title: 'Twelve' },
+};
+
+export function formatPartRunningHead(partId?: BookPartId, parts: readonly BookPart[] = BOOK_PARTS): string {
+  if (!partId) return COURSE_CONFIG.runningHead;
+  const matched = parts.find((entry) => entry.part === partId);
+  if (matched?.runningHead) return matched.runningHead;
+  if (/^(?:Part|Module|Unit|Section)\b/i.test(partId)) return partId;
+  return `Part ${partId}`;
+}
+
+export function formatPartsSpanTag(parts: readonly BookPart[] = BOOK_PARTS): string | undefined {
+  if (COURSE_CONFIG.symbolDictionary?.tocTag !== undefined) {
+    return COURSE_CONFIG.symbolDictionary.tocTag || undefined;
+  }
+  if (parts.length > 1) return `${parts[0].part}–${parts[parts.length - 1].part}`;
+  if (parts.length === 1) return parts[0].part;
+  return undefined;
+}
+
+export function formatSyllabusHeading(parts: readonly BookPart[] = BOOK_PARTS): string {
+  if (COURSE_CONFIG.preface.syllabusHeading) return COURSE_CONFIG.preface.syllabusHeading;
+  if (parts.length >= 2) {
+    const word = COUNT_WORDS[parts.length]?.title ?? String(parts.length);
+    return `${word}-Part Syllabus`;
+  }
+  return 'Course Syllabus';
+}
+
+export function formatSymbolDictionaryLead(parts: readonly BookPart[] = BOOK_PARTS): string {
+  if (COURSE_CONFIG.symbolDictionary?.lead) return COURSE_CONFIG.symbolDictionary.lead;
+  if (parts.length >= 2) {
+    const word = COUNT_WORDS[parts.length]?.lower ?? String(parts.length);
+    return `Symbols, names, and meanings from all ${word} parts.`;
+  }
+  return 'Symbols, names, and meanings used throughout the course.';
+}
+
+export function formatTocChapterLabel(chapter: Pick<ChapterMeta, 'number' | 'shortNumber' | 'title'>): string {
+  const short = chapter.shortNumber ?? chapter.number.replace(/^Chapter\s+/i, '');
+  if (short !== chapter.number || chapter.shortNumber) return `${short}. ${chapter.title}`;
+  return `${chapter.number} · ${chapter.title}`;
+}
+
+export function matchesBookPart(entryPart: string, part: Pick<BookPart, 'part' | 'title'>): boolean {
+  const normalized = entryPart.trim();
+  return normalized === part.part || normalized === `Part ${part.part}` || normalized === part.title;
+}
+
+export const BOOK_PARTS: BookPart[] = [
   {
     part: 'I',
     title: 'Part I · Foundations',

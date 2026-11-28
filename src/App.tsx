@@ -1,9 +1,18 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BOOK_PARTS, CHAPTERS } from './data/syllabus';
+import { COURSE_CONFIG } from './data/course';
+import { CUSTOM_CHAPTERS } from './data/courseComponents';
+import { EXAM_FILES } from './data/pastExams';
+import {
+  BOOK_PARTS,
+  CHAPTERS,
+  GLOBAL_SYMBOL_DICTIONARY,
+  formatPartsSpanTag,
+  formatTocChapterLabel,
+  type ChapterMeta,
+} from './data/syllabus';
 import { CourseInline } from './components/chapter/CourseText';
 import { ChapterReadingPoints } from './components/PracticeCheckpoint';
 import { ReaderNotes, type NotesView } from './components/notes/ReaderNotes';
-import { Chapter4Relations } from './chapters/Chapter4Relations';
 import { PublishedChapter } from './chapters/PublishedChapter';
 import {
   captureReadingPosition,
@@ -29,8 +38,15 @@ import {
 type AccessState = 'checking' | UserAccessRole;
 
 type Destination = { page: string; section?: string; position?: ReadingPosition };
-const referencePages = new Set(['overview', 'symbols', 'exams']);
 const startPage = 'overview';
+
+function isSymbolDictionaryEnabled() {
+  return (COURSE_CONFIG.symbolDictionary?.enabled ?? true) && GLOBAL_SYMBOL_DICTIONARY.length > 0;
+}
+
+function isExamArchiveEnabled() {
+  return (COURSE_CONFIG.pastExams?.enabled ?? true) && EXAM_FILES.length > 0;
+}
 
 function isDashboardPathname(pathname: string) {
   const clean = pathname.replace(/\/+$/, '');
@@ -43,7 +59,9 @@ function readDestination(): Destination | null {
   const section = url.hash.slice(1);
   const page = url.searchParams.get('page');
   if (page === 'dashboard') return { page: 'dashboard' };
-  if (page && referencePages.has(page)) return { page };
+  if (page === 'overview') return { page };
+  if (page === 'symbols' && isSymbolDictionaryEnabled()) return { page };
+  if (page === 'exams' && isExamArchiveEnabled()) return { page };
   const chapter = page
     ? CHAPTERS.find((entry) => entry.id === page)
     : CHAPTERS.find((entry) => entry.sections.some((item) => item.id === section));
@@ -103,12 +121,17 @@ export const App: React.FC<{
   const [destination, setDestination] = useState<Destination>(() => historyDestination(userId) ?? { page: startPage });
   const [accessState, setAccessState] = useState<AccessState>(() => (userId ? 'checking' : 'base'));
   const [starCount, setStarCount] = useState<number>(() => readCachedGitHubStarCount()?.count ?? 0);
-  const hasExamAccess = accessState === 'privileged' || accessState === 'admin';
+  const symbolDictionaryEnabled = isSymbolDictionaryEnabled();
+  const examArchiveEnabled = isExamArchiveEnabled();
+  const hasExamAccess = examArchiveEnabled && (accessState === 'privileged' || accessState === 'admin');
   const isAdmin = accessState === 'admin';
-  const blocked = (destination.page === 'exams' && !hasExamAccess) || (destination.page === 'dashboard' && !isAdmin);
+  const blocked = (destination.page === 'exams' && !hasExamAccess)
+    || (destination.page === 'symbols' && !symbolDictionaryEnabled)
+    || (destination.page === 'dashboard' && !isAdmin);
   const route = blocked ? startPage : destination.page;
   const chapterIndex = CHAPTERS.findIndex((chapter) => chapter.id === route);
   const activeChapter = CHAPTERS[chapterIndex];
+  const CustomChapter = activeChapter ? CUSTOM_CHAPTERS[activeChapter.id] : undefined;
   const nextChapter = activeChapter ? CHAPTERS[chapterIndex + 1] : undefined;
   const writer = useMemo(() => userId ? createReadingPositionWriter(userId) : null, [userId]);
   const [resume, setResume] = useState<Destination | null>(null);
@@ -123,6 +146,9 @@ export const App: React.FC<{
   const capturePosition = useRef<(() => void) | null>(null);
   const lastReadPosition = useRef<ReadingPosition | null>(null);
   const focusReadingStart = useRef(false);
+  const symbolTitle = COURSE_CONFIG.symbolDictionary?.title ?? 'Symbol Dictionary';
+  const examTitle = COURSE_CONFIG.pastExams?.title ?? 'Past Exams';
+  const partsSpanTag = formatPartsSpanTag(BOOK_PARTS);
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -151,6 +177,7 @@ export const App: React.FC<{
 
   const navigate = (page: string, section?: string, position?: ReadingPosition) => {
     if (page === 'exams' && !hasExamAccess) return;
+    if (page === 'symbols' && !symbolDictionaryEnabled) return;
     if (page === 'dashboard' && !isAdmin) return;
     capturePosition.current?.();
     const url = readingUrl(page, section);
@@ -158,6 +185,10 @@ export const App: React.FC<{
     setDestination({ page, section, position });
     if (drawerOpen) dismissChapters();
   };
+
+  useEffect(() => {
+    document.title = COURSE_CONFIG.title;
+  }, []);
 
   useEffect(() => {
     if (!userId) {
@@ -182,7 +213,7 @@ export const App: React.FC<{
   }, [userId]);
 
   useEffect(() => {
-    if (accessState !== 'base') return;
+    if (accessState !== 'base' || !GITHUB_REPO_URL) return;
     let active = true;
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]);
@@ -306,6 +337,27 @@ export const App: React.FC<{
   }, [writer]);
 
   const resumeSection = resume?.position?.section_id ?? undefined;
+  const knownParts = new Set(BOOK_PARTS.map((entry) => entry.part));
+  const ungroupedChapters = BOOK_PARTS.length > 0
+    ? CHAPTERS.filter((chapter) => !chapter.part || !knownParts.has(chapter.part))
+    : CHAPTERS;
+
+  const renderTocChapterList = (list: readonly ChapterMeta[]) => list.map((ch) => {
+    const isActive = route === ch.id;
+    return (
+      <React.Fragment key={ch.id}>
+        <button
+          type="button"
+          className={`toc-item ${isActive ? 'active' : ''}`}
+          aria-current={isActive ? 'page' : undefined}
+          onClick={() => navigate(ch.id)}
+        >
+          <span>{formatTocChapterLabel(ch)}</span>
+        </button>
+        <ChapterReadingPoints chapter={ch} compact showOutline={isActive} onSelect={navigate} />
+      </React.Fragment>
+    );
+  });
 
   return (
     <div className="textbook">
@@ -322,20 +374,22 @@ export const App: React.FC<{
           >
             Chapters
           </button>
-          <button
-            type="button"
-            className={`nav-pill-btn ${route === 'symbols' ? 'active' : ''}`}
-            onClick={() => navigate('symbols')}
-          >
-            Symbols
-          </button>
+          {symbolDictionaryEnabled && (
+            <button
+              type="button"
+              className={`nav-pill-btn ${route === 'symbols' ? 'active' : ''}`}
+              onClick={() => navigate('symbols')}
+            >
+              Symbols
+            </button>
+          )}
           {hasExamAccess && (
             <button
               type="button"
               className={`nav-pill-btn nav-desktop-only ${route === 'exams' ? 'active' : ''}`}
               onClick={() => navigate('exams')}
             >
-              Past Exams
+              {examTitle}
             </button>
           )}
           <button
@@ -367,7 +421,7 @@ export const App: React.FC<{
             </button>
           )}
         </nav>
-        {accessState === 'base' && (
+        {accessState === 'base' && GITHUB_REPO_URL && (
           <a
             href={GITHUB_REPO_URL}
             target="_blank"
@@ -401,7 +455,7 @@ export const App: React.FC<{
               Table of Contents
             </div>
             <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
-              TUM INHN0004 · Discrete structures
+              {COURSE_CONFIG.tocSubtitle}
             </div>
           </div>
           <button
@@ -423,21 +477,23 @@ export const App: React.FC<{
           >
             <span>Preface &amp; Full Syllabus</span>
           </button>
-          <button
-            type="button"
-            className={`toc-item ${route === 'symbols' ? 'active' : ''}`}
-            onClick={() => navigate('symbols')}
-          >
-            <span>Symbol Dictionary</span>
-            <span className="toc-tag">I–V</span>
-          </button>
+          {symbolDictionaryEnabled && (
+            <button
+              type="button"
+              className={`toc-item ${route === 'symbols' ? 'active' : ''}`}
+              onClick={() => navigate('symbols')}
+            >
+              <span>{symbolTitle}</span>
+              {partsSpanTag && <span className="toc-tag">{partsSpanTag}</span>}
+            </button>
+          )}
           {hasExamAccess && (
             <button
               type="button"
               className={`toc-item ${route === 'exams' ? 'active' : ''}`}
               onClick={() => navigate('exams')}
             >
-              <span>Past Exams</span>
+              <span>{examTitle}</span>
               <span className="toc-tag">PDF</span>
             </button>
           )}
@@ -445,30 +501,20 @@ export const App: React.FC<{
 
         {BOOK_PARTS.map((p) => {
           const list = CHAPTERS.filter((c) => c.part === p.part);
+          if (!list.length) return null;
           return (
             <div key={p.part} className="toc-group">
               <div className="toc-part-label">{p.title}</div>
-              {list.map((ch) => {
-                const isActive = route === ch.id;
-                return (
-                  <React.Fragment key={ch.id}>
-                  <button
-                    type="button"
-                    className={`toc-item ${isActive ? 'active' : ''}`}
-                    aria-current={isActive ? 'page' : undefined}
-                    onClick={() => navigate(ch.id)}
-                  >
-                    <span>
-                      {ch.number.replace('Chapter ', '')}. {ch.title}
-                    </span>
-                  </button>
-                  <ChapterReadingPoints chapter={ch} compact showOutline={isActive} onSelect={navigate} />
-                  </React.Fragment>
-                );
-              })}
+              {renderTocChapterList(list)}
             </div>
           );
         })}
+        {ungroupedChapters.length > 0 && (
+          <div className="toc-group">
+            <div className="toc-part-label">Chapters</div>
+            {renderTocChapterList(ungroupedChapters)}
+          </div>
+        )}
       </aside>
 
       {/* Quiet Right-Margin Section Dots when reading an active chapter */}
@@ -500,12 +546,13 @@ export const App: React.FC<{
             navigate(resume.page, resumeSection, resume.position);
           },
         } : undefined} />}
-        {route === 'symbols' && <SymbolDictionaryPage />}
+        {route === 'symbols' && symbolDictionaryEnabled && <SymbolDictionaryPage />}
         {route === 'exams' && hasExamAccess && <ExamPracticePage userId={userId} />}
         {route === 'dashboard' && isAdmin && <AdminDashboardPage userEmail={userEmail} />}
-        {route === 'ch04' && <Chapter4Relations />}
-        {activeChapter && activeChapter.id !== 'ch04' && (
-          <PublishedChapter key={activeChapter.id} chapter={activeChapter} />
+        {activeChapter && (
+          CustomChapter
+            ? <CustomChapter key={activeChapter.id} />
+            : <PublishedChapter key={activeChapter.id} chapter={activeChapter} />
         )}
         {nextChapter && (
           <nav className="chapter-continuation" aria-label="Continue reading">

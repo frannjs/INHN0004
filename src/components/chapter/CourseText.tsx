@@ -1,16 +1,8 @@
 import React, { useState } from 'react';
+import { COURSE_LABS } from '../../data/courseComponents';
 import { splitCourseInline, type TextBlock } from '../../lib/courseText';
 import { ManimPlayer } from '../math/ManimPlayer';
 import { Tex } from '../math/Tex';
-import { Ch01TruthAndEulerLab } from '../visuals/Ch01TruthAndEulerLab';
-import { Ch09GraphProductsAndIsoLab } from '../visuals/Ch09GraphProductsAndIsoLab';
-import { Ch12EeaAndModularLab } from '../visuals/Ch12EeaAndModularLab';
-
-const labs: Record<string, React.ComponentType> = {
-  ch01: Ch01TruthAndEulerLab,
-  ch09: Ch09GraphProductsAndIsoLab,
-  ch12: Ch12EeaAndModularLab,
-};
 
 export function CourseInline({ text }: { text: string }) {
   return <>{splitCourseInline(text).map((token, index) => {
@@ -61,7 +53,7 @@ export function CourseText({ blocks }: { blocks: TextBlock[] }) {
       case 'practice': return <PracticeProblem key={index} block={block} />;
       case 'manim': return <ManimPlayer key={index} src={`animations/${block.file}`} title={block.title} subtitle="" caption={<CourseText blocks={block.caption} />} />;
       case 'lab': {
-        const Lab = labs[block.name];
+        const Lab = COURSE_LABS[block.name];
         if (!Lab) throw new Error(`Unknown course lab ${block.name}`);
         return <Lab key={index} />;
       }

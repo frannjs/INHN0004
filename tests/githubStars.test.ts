@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   fetchGitHubStarCount,
   formatGitHubStarCount,
+  getGitHubStarCacheKey,
   GITHUB_REPO_API_URL,
   readCachedGitHubStarCount,
 } from '../src/lib/githubStars';
@@ -26,6 +27,7 @@ test('formats compact star counts cleanly', () => {
 });
 
 test('fetches stargazers_count from GitHub API and reuses fresh localStorage cache', async () => {
+  if (!GITHUB_REPO_API_URL) return;
   const fetchMock = vi.fn().mockResolvedValue({
     ok: true,
     json: async () => ({ stargazers_count: 17 }),
@@ -43,6 +45,8 @@ test('fetches stargazers_count from GitHub API and reuses fresh localStorage cac
 });
 
 test('returns null without poisoning cache on 404, and falls back to stale cache when rate-limited', async () => {
+  const cacheKey = getGitHubStarCacheKey();
+  if (!cacheKey) return;
   const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 404 });
   vi.stubGlobal('fetch', fetchMock);
 
@@ -51,9 +55,25 @@ test('returns null without poisoning cache on 404, and falls back to stale cache
 
   // Seed a stale cached count (> 5 min old) and verify fallback on network failure.
   window.localStorage.setItem(
-    'ds:github-stars:frannjs/INHN0004',
+    cacheKey,
     JSON.stringify({ count: 29, fetchedAt: Date.now() - 10 * 60 * 1000 }),
   );
   fetchMock.mockRejectedValueOnce(new Error('offline'));
   expect(await fetchGitHubStarCount()).toBe(29);
+});
+
+test('disables network lookup cleanly when githubRepo is null and isolates cache keys by course prefix', async () => {
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ stargazers_count: 88 }),
+  });
+  vi.stubGlobal('fetch', fetchMock);
+
+  expect(getGitHubStarCacheKey(null)).toBeNull();
+  expect(await fetchGitHubStarCount(undefined, null)).toBeNull();
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  expect(await fetchGitHubStarCount(undefined, 'org/linear-algebra', 'la')).toBe(88);
+  expect(readCachedGitHubStarCount('org/linear-algebra', 'la')).toEqual({ count: 88, fresh: true });
+  expect(readCachedGitHubStarCount('org/linear-algebra', 'os')).toBeNull();
 });

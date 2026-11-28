@@ -1,4 +1,6 @@
-const returnKey = 'ds:return-after-sign-in';
+import { COURSE_CONFIG } from '../data/course';
+
+const returnKey = `${COURSE_CONFIG.storagePrefix}:return-after-sign-in`;
 
 function isDashboardPath(pathname: string) {
   const clean = pathname.replace(/\/+$/, '');

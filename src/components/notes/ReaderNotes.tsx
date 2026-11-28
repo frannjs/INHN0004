@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { COURSE_CONFIG } from '../../data/course';
 import { CHAPTERS } from '../../data/syllabus';
 import { anchorFromRange, indexReadingText, rangeFromAnchor, type ReadingText, type TextAnchor } from '../../lib/noteAnchors';
 import { measureNoteBands, type NoteBand } from '../../lib/noteHighlight';
@@ -59,7 +60,11 @@ function samePassage(left: TextAnchor, right: TextAnchor) {
 
 function pageTitle(key: string) {
   return CHAPTERS.find((item) => item.id === key)?.number
-    ?? ({ overview: 'Syllabus', symbols: 'Symbol Dictionary', exams: 'Past Exams' }[key] || key);
+    ?? ({
+      overview: 'Syllabus',
+      symbols: COURSE_CONFIG.symbolDictionary?.title ?? 'Symbol Dictionary',
+      exams: COURSE_CONFIG.pastExams?.title ?? 'Past Exams',
+    }[key] || key);
 }
 const NoteIcon = () => <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 4h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8l-4 3v-3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /><path d="M6 8h8M6 11h5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /></svg>;
 const EditIcon = () => <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m12.5 4 3.5 3.5M4 16l3.6-.8L16 6.8a1.8 1.8 0 0 0-2.6-2.6L5 12.6 4 16Z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>;

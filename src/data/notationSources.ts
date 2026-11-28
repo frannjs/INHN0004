@@ -758,3 +758,40 @@ export const NOTATION_OMISSIONS = [
     "reason": "A group-definition tuple using ordinary tuple and operation notation; inverses and powers keep their own concise explanation."
   }
 ];
+
+export const NOTATION_AUDIT_CHECKS = {
+  requiredIds: [
+    'I.sets.union', 'I.sets.intersection', 'I.sets.big-union', 'I.sets.finite-union',
+    'I.sets.family-union', 'I.sets.big-intersection', 'I.sets.family-intersection',
+    'I.sets.disjoint-union', 'I.sets.complement', 'I.sets.difference', 'I.sets.symmetric-difference',
+    'I.functions.preimage', 'I.functions.inverse', 'I.words.all-words', 'I.relations.star-closure',
+    'III.invariants.neighbourhood', 'III.families.cartesian-product', 'IV.subgroups.cayley',
+    'IV.groups.group-exponent', 'IV.modular.carmichael', 'V.boolean.join',
+    'V.connectives.big-and', 'V.connectives.big-or', 'V.normal.literal-complement',
+    'V.clauses.empty-clause', 'V.fol-semantics.update', 'V.herbrand.expansion',
+  ],
+  // Logic slides, PDF p. 89: empty clause set vs. the set containing the empty clause.
+  exactTexByName: [
+    {
+      name: 'empty clause set, set containing the empty clause',
+      tex: '\\emptyset\\quad\\text{vs.}\\quad\\{\\emptyset\\}',
+    },
+  ],
+  searchMustMatch: [
+    ['∪', 'I.sets.union'],
+    ['big U', 'I.sets.big-union'],
+    ['∩', 'I.sets.intersection'],
+    ['⋂', 'I.sets.big-intersection'],
+    ['upside-down U', 'I.sets.intersection'],
+    ['Γ', 'III.invariants.neighbourhood'],
+    ['Γ', 'IV.subgroups.cayley'],
+    ['⊢', 'I.reading.derivation'],
+    ['⪯', 'I.words.word-suffix'],
+    ['preimage', 'I.functions.preimage'],
+    ['empty clause', 'V.clauses.empty-clause'],
+  ] as const,
+  searchMustNotMatch: [
+    ['big U', 'I.sets.ambiguous-subset'],
+  ] as const,
+  excludedGlossaryQueries: ['Fibonacci', 'BFS', 'NP-complete', 'DPLL'],
+};

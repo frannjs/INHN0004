@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { COURSE_CONFIG } from '../../data/course';
 import { listExamDashboardUsers, setExamUserAccess, USER_ACCESS_ROLES, type ExamDashboardUser, type UserAccessRole } from '../../lib/examAccess';
 
 const roleLabels: Record<UserAccessRole, string> = { base: 'Base', privileged: 'Privileged', admin: 'Admin' };
@@ -180,7 +181,7 @@ export function AdminDashboardPage({ userEmail }: { userEmail?: string }) {
 
   return (
     <article className="chapter-article admin-dashboard">
-      <div className="chapter-running-head"><span>Discrete Structures (INHN0004)</span></div>
+      <div className="chapter-running-head"><span>{COURSE_CONFIG.runningHead}</span></div>
       <h1 className="chapter-title">Access Dashboard</h1>
       <div className="admin-users-toolbar">
         <div role="search" className="admin-search">
