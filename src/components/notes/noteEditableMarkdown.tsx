@@ -2,8 +2,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
 import { findNoteNotation } from '../../lib/noteNotation';
-import { keepInlineEditInLine, lockNoteMathAtoms, prepareNoteMathFragment } from './noteEditableMath';
-import { createNoteInlineCaret, editorTextWithoutCaret, noteInlineCaretSelector } from './noteEditableSelection';
+import { lockNoteMathAtoms, prepareNoteMathFragment } from './noteEditableMath';
+import {
+  createNoteInlineCaret,
+  editorTextWithoutCaret,
+  noteInlineCaretSelector,
+  preserveNoteLineBreaks,
+  replaceNoteInlineRange,
+} from './noteEditableSelection';
 import { NoteMarkdown, type NoteMarkdownMark } from './NoteMarkdown';
 
 interface SourceRange { start: number; end: number }
@@ -27,27 +33,60 @@ function isLineBoundary(node: Node | null): boolean {
   return node instanceof Element && node.matches(lineBlockSelector);
 }
 
-/** Turn a dash at the beginning of a line into a native editable list item, keeping any existing text and math on that line. */
+function domOffsetToCleanOffset(rawText: Text, domOffset: number): number {
+  let clean = 0;
+  const limit = Math.min(domOffset, rawText.data.length);
+  for (let i = 0; i < limit; i++) {
+    if (rawText.data[i] !== '\u200b') clean++;
+  }
+  return clean;
+}
+
+function rawOffsetToDomOffset(rawText: Text, cleanTargetOffset: number): number {
+  const data = rawText.data;
+  let cleanSeen = 0;
+  for (let i = 0; i < data.length; i++) {
+    if (data[i] === '\u200b') continue;
+    if (cleanSeen === cleanTargetOffset) return i;
+    cleanSeen++;
+  }
+  return data.length;
+}
+
+/** Turn `- `, `* `, or `1. ` at the beginning of a line into a native editable list item, keeping any existing text and math on that line. */
 export function startNoteBullet(editor: HTMLElement) {
   const document = editor.ownerDocument;
   const selection = document.getSelection();
-  const text = selection?.anchorNode;
-  if (!selection?.isCollapsed || !(text instanceof Text) || !editor.contains(text)) return false;
+  const initialAnchor = selection?.anchorNode;
+  if (!selection?.isCollapsed || !(initialAnchor instanceof Text) || !editor.contains(initialAnchor)) return false;
+  let text: Text = initialAnchor;
   const rawParent = text.parentElement;
   if (!rawParent || rawParent.closest('li,pre,code,a,table,th,td,' + atomSelector)) return false;
 
-  const inCaretSpan = rawParent.matches(noteInlineCaretSelector);
-  const startNode: ChildNode = inCaretSpan ? rawParent : text;
+  // Convert any existing raw \n breaks in plain text nodes to <br> before switching the editor into Markdown mode.
+  if (!editor.classList.contains('note-markdown')) {
+    preserveNoteLineBreaks(editor);
+    if (!(selection.anchorNode instanceof Text) || !editor.contains(selection.anchorNode)) return false;
+    text = selection.anchorNode;
+  }
+
+  const parentAfterSplit = text.parentElement;
+  if (!parentAfterSplit) return false;
+  const inCaretSpan = parentAfterSplit.matches(noteInlineCaretSelector);
+  const startNode: ChildNode = inCaretSpan ? parentAfterSplit : text;
   const lineContainer = startNode.parentElement;
   if (!lineContainer || (lineContainer !== editor && !lineContainer.matches('div,p,blockquote'))) return false;
   if (!isLineBoundary(startNode.previousSibling)) return false;
 
   const cleanText = editorTextWithoutCaret(text);
-  const spacerLen = text.data.length - cleanText.length;
-  const cleanOffset = selection.anchorOffset - spacerLen;
-  if (cleanOffset < 1 || !/^ {0,3}-$/u.test(cleanText.slice(0, cleanOffset))) return false;
+  const cleanOffset = domOffsetToCleanOffset(text, selection.anchorOffset);
+  const markerPrefix = cleanText.slice(0, cleanOffset);
+  const bulletMatch = /^ {0,3}([-*]|(\d+)\.)$/u.exec(markerPrefix);
+  if (cleanOffset < 1 || !bulletMatch) return false;
+  const isOrdered = Boolean(bulletMatch[2]);
+  const listTag = isOrdered ? 'ol' : 'ul';
 
-  // Strip the typed dash and at most one already-present space right after it so existing text has no leading gap.
+  // Strip the typed marker and at most one already-present space right after it so existing text has no leading gap.
   const remainder = cleanText.slice(cleanOffset).replace(/^ /, '');
   const itemContent = document.createDocumentFragment();
   if (remainder) itemContent.append(document.createTextNode(remainder));
@@ -73,19 +112,24 @@ export function startNoteBullet(editor: HTMLElement) {
 
   const prevBoundary = startNode.previousSibling;
   const nextBoundary = cursor;
+  const createList = () => {
+    const list = document.createElement(listTag);
+    if (isOrdered && bulletMatch[2] !== '1') {
+      list.setAttribute('start', bulletMatch[2]);
+    }
+    list.append(li);
+    return list;
+  };
 
   if (lineContainer !== editor && !prevBoundary && !nextBoundary) {
     const prevEl = lineContainer.previousElementSibling;
-    if (prevEl?.tagName === 'UL' && lineContainer.previousSibling === prevEl) {
+    if (prevEl?.tagName.toLowerCase() === listTag && lineContainer.previousSibling === prevEl) {
       prevEl.append(li);
       lineContainer.remove();
     } else {
-      const ul = document.createElement('ul');
-      ul.append(li);
-      lineContainer.replaceWith(ul);
+      lineContainer.replaceWith(createList());
     }
   } else if (lineContainer !== editor) {
-    // Split a multi-line <div/> or <p/> cleanly around the new list item.
     const afterFrag = document.createDocumentFragment();
     if (nextBoundary?.nodeName === 'BR') {
       let tail = nextBoundary.nextSibling;
@@ -98,27 +142,23 @@ export function startNoteBullet(editor: HTMLElement) {
     }
     startNode.remove();
     if (prevBoundary?.nodeName === 'BR') prevBoundary.remove();
-    const ul = document.createElement('ul');
-    ul.append(li);
-    lineContainer.after(ul);
+    const list = createList();
+    lineContainer.after(list);
     if (!lineContainer.childNodes.length) lineContainer.remove();
     if (afterFrag.childNodes.length) {
       const tailBlock = document.createElement(lineContainer.tagName.toLowerCase());
       tailBlock.append(afterFrag);
-      ul.after(tailBlock);
+      list.after(tailBlock);
     }
   } else {
-    // Line sits directly inside editor (separated by <br> or block boundaries).
     if (prevBoundary?.nodeName === 'BR') prevBoundary.remove();
     if (nextBoundary?.nodeName === 'BR') nextBoundary.remove();
     const beforeTarget = startNode.previousSibling;
-    if (beforeTarget instanceof HTMLUListElement) {
+    if (beforeTarget instanceof Element && beforeTarget.tagName.toLowerCase() === listTag) {
       beforeTarget.append(li);
       startNode.remove();
     } else {
-      const ul = document.createElement('ul');
-      ul.append(li);
-      startNode.replaceWith(ul);
+      startNode.replaceWith(createList());
     }
   }
 
@@ -128,6 +168,62 @@ export function startNoteBullet(editor: HTMLElement) {
     selection.collapse(li.firstChild, 0);
   } else {
     selection.collapse(li, 0);
+  }
+  return true;
+}
+
+/** Unwrap a list item cleanly back into a normal line on Backspace at offset 0 or Enter on an empty item. */
+export function exitNoteListItem(editor: HTMLElement, li: HTMLElement): boolean {
+  const list = li.parentElement;
+  if (!list || !list.matches('ul,ol') || !editor.contains(list)) return false;
+  const doc = editor.ownerDocument;
+  const selection = doc.getSelection();
+  if (!selection) return false;
+
+  const block = doc.createElement('div');
+  const contentNodes = Array.from(li.childNodes).filter((node) => node.nodeName !== 'BR');
+  const hadContent = contentNodes.some((node) =>
+    (node instanceof Text && editorTextWithoutCaret(node).length > 0) ||
+    (node instanceof Element && !node.matches(noteInlineCaretSelector))
+  );
+  if (hadContent) {
+    block.append(...contentNodes);
+  } else {
+    block.append(doc.createElement('br'));
+  }
+
+  const prevItems: Node[] = [];
+  const nextItems: Node[] = [];
+  let seenTarget = false;
+  for (const child of Array.from(list.children)) {
+    if (child === li) {
+      seenTarget = true;
+      continue;
+    }
+    if (!seenTarget) prevItems.push(child);
+    else nextItems.push(child);
+  }
+
+  if (!prevItems.length && !nextItems.length) {
+    list.replaceWith(block);
+  } else if (!prevItems.length) {
+    li.remove();
+    list.before(block);
+  } else if (!nextItems.length) {
+    li.remove();
+    list.after(block);
+  } else {
+    const tailList = doc.createElement(list.tagName.toLowerCase());
+    tailList.append(...nextItems);
+    li.remove();
+    list.after(block, tailList);
+  }
+
+  block.normalize();
+  if (hadContent && block.firstChild instanceof Text) {
+    selection.collapse(block.firstChild, 0);
+  } else {
+    selection.collapse(block, 0);
   }
   return true;
 }
@@ -159,52 +255,49 @@ export function prepareNoteListPaste(fragment: DocumentFragment, markdown: boole
   return fragment;
 }
 
-/** Complete inline Markdown at the caret as a single visual edit. */
+/** Complete inline Markdown at the caret without `document.execCommand('insertHTML')` block splitting. */
 export function completeNoteMarkdown(editor: HTMLElement) {
   const document = editor.ownerDocument;
   const selection = document.getSelection();
-  const text = selection?.anchorNode;
-  if (!selection?.isCollapsed || !(text instanceof Text) || !editor.contains(text)
-    || text.parentElement?.closest('pre,code,a,' + atomSelector) || !document.execCommand) return false;
+  const initialAnchor = selection?.anchorNode;
+  if (!selection?.isCollapsed || !(initialAnchor instanceof Text) || !editor.contains(initialAnchor)
+    || initialAnchor.parentElement?.closest('pre,code,a,' + atomSelector)) return false;
+  let text: Text = initialAnchor;
 
-  const offset = selection.anchorOffset;
-  const prefix = text.data.slice(0, offset);
-  const last = prefix.at(-1);
+  const cleanPrefix = editorTextWithoutCaret(text).slice(0, domOffsetToCleanOffset(text, selection.anchorOffset));
+  const last = cleanPrefix.at(-1);
   if (last !== '*' && last !== '_' && last !== '~' && last !== '\x60') return false;
-  const start = Math.max(0, prefix.length - 1024);
+  const start = Math.max(0, cleanPrefix.length - 1024);
   for (const { tag, pattern } of inlinePatterns) {
-    const match = pattern.exec(prefix.slice(start));
+    const match = pattern.exec(cleanPrefix.slice(start));
     if (!match) continue;
+
+    if (!editor.classList.contains('note-markdown')) {
+      preserveNoteLineBreaks(editor);
+      if (!(selection.anchorNode instanceof Text) || !editor.contains(selection.anchorNode)) return false;
+      text = selection.anchorNode;
+    }
+
+    const recomputedPrefix = editorTextWithoutCaret(text).slice(0, domOffsetToCleanOffset(text, selection.anchorOffset));
+    const recomputedStart = Math.max(0, recomputedPrefix.length - 1024);
+    const recomputedMatch = pattern.exec(recomputedPrefix.slice(recomputedStart));
+    if (!recomputedMatch) return false;
+
     const id = String(nextInlineId++);
     const inline = document.createElement(tag);
     inline.dataset.noteInlineEditId = id;
-    if (tag === 'code') inline.textContent = match[1];
-    else inline.append(prepareNoteMathFragment(document, match[1]).fragment);
+    if (tag === 'code') inline.textContent = recomputedMatch[1];
+    else inline.append(prepareNoteMathFragment(document, recomputedMatch[1]).fragment);
     const caret = createNoteInlineCaret(document, id);
-    const original = selection.getRangeAt(0).cloneRange();
-    const boundary = keepInlineEditInLine(text, offset);
+
     const replacement = document.createRange();
-    replacement.setStart(text, start + match.index);
-    replacement.setEnd(text, offset);
-    selection.removeAllRanges();
-    selection.addRange(replacement);
-    try { document.execCommand('insertHTML', false, inline.outerHTML + caret.outerHTML); }
-    finally { boundary?.remove(); }
-    const inserted = editor.querySelector('[data-note-inline-edit-id="' + id + '"]');
-    if (!inserted?.parentNode) {
-      selection.removeAllRanges();
-      selection.addRange(original);
-      return false;
-    }
-    const continuation = editor.querySelector('[data-note-inline-caret="' + id + '"]')?.firstChild;
-    if (continuation instanceof Text) selection.collapse(continuation, continuation.length);
-    else {
-      const after = document.createRange();
-      after.setStartAfter(inserted);
-      after.collapse(true);
-      selection.removeAllRanges();
-      selection.addRange(after);
-    }
+    replacement.setStart(text, rawOffsetToDomOffset(text, recomputedStart + recomputedMatch.index));
+    replacement.setEnd(text, selection.anchorOffset);
+
+    replaceNoteInlineRange(editor, replacement, [inline, caret], {
+      textNode: caret.firstChild as Text,
+      offset: (caret.firstChild as Text).data.length,
+    });
     return true;
   }
   return false;
@@ -227,6 +320,26 @@ export function readEditableMarkdown(editor: HTMLElement): { source: string; und
     if (text instanceof Text) text.data = editorTextWithoutCaret(text);
     caret.replaceWith(...caret.childNodes);
   }
+  // Normalize non-breaking spaces and strip browser caret-placeholder trailing <br>s inside non-empty blocks.
+  const textWalker = clone.ownerDocument.createTreeWalker(clone, NodeFilter.SHOW_TEXT);
+  while (textWalker.nextNode()) {
+    const t = textWalker.currentNode as Text;
+    if (t.parentElement?.closest('pre,code,' + atomSelector)) continue;
+    if (t.data.includes('\u00a0') || t.data.includes('\u200b')) {
+      t.data = t.data.replace(/\u200b/g, '').replace(/\u00a0/g, ' ');
+    }
+  }
+  for (const br of Array.from(clone.querySelectorAll('br'))) {
+    const parent = br.parentElement;
+    if (!parent || br.nextSibling) continue;
+    if (parent === clone || parent.matches('li,p,div,blockquote,h1,h2,h3,h4,h5,h6,td,th')) {
+      const hasOtherContent = Array.from(parent.childNodes).some((node) =>
+        node !== br && ((node instanceof Text && node.data.length > 0) || node instanceof Element)
+      );
+      if (hasOtherContent || parent.tagName === 'LI') br.remove();
+    }
+  }
+
   const atoms = [...clone.querySelectorAll(atomSelector)];
   const mathSource = atoms.map((atom) => {
     const raw = atom.getAttribute('data-note-math-source') ?? '';

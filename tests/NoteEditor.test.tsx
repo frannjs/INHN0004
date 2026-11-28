@@ -402,3 +402,261 @@ test('typing -(space) at the start of a line with existing text and math atoms c
   fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
   expect(saved).toBe(`-   ${initial}`);
 });
+
+function simulateBrowserChar(editor: HTMLElement, ch: string) {
+  const doc = editor.ownerDocument;
+  const before = new InputEvent('beforeinput', {
+    inputType: 'insertText',
+    data: ch,
+    bubbles: true,
+    cancelable: true,
+  });
+  let allowed = true;
+  act(() => {
+    allowed = editor.dispatchEvent(before);
+  });
+  if (!allowed) return;
+
+  const sel = doc.getSelection()!;
+  if (!sel.rangeCount) sel.collapse(editor, editor.childNodes.length);
+  const range = sel.getRangeAt(0);
+  // Mirror Chromium inserting \u00a0 when pressing Space at the end of a line or after an inline caret spacer.
+  const insertedChar = ch === ' ' && (
+    !(range.startContainer instanceof Text) || range.startOffset === range.startContainer.data.length
+  ) ? '\u00a0' : ch;
+
+  if (range.startContainer instanceof Text && range.collapsed) {
+    const t = range.startContainer;
+    const off = range.startOffset;
+    t.data = t.data.slice(0, off) + insertedChar + t.data.slice(off);
+    sel.collapse(t, off + insertedChar.length);
+  } else {
+    range.deleteContents();
+    const node = doc.createTextNode(insertedChar);
+    range.insertNode(node);
+    sel.collapse(node, node.data.length);
+  }
+
+  act(() => {
+    fireEvent.input(editor, { inputType: 'insertText', data: ch });
+  });
+}
+
+function simulateBrowserEnter(editor: HTMLElement) {
+  const doc = editor.ownerDocument;
+  const before = new InputEvent('beforeinput', {
+    inputType: 'insertParagraph',
+    bubbles: true,
+    cancelable: true,
+  });
+  let allowed = true;
+  act(() => {
+    allowed = editor.dispatchEvent(before);
+  });
+  if (!allowed) return;
+
+  const sel = doc.getSelection()!;
+  const anchor = sel.anchorNode;
+  const wrapper = anchor instanceof Text && anchor.parentElement?.hasAttribute('data-note-inline-caret')
+    ? anchor.parentElement
+    : null;
+
+  // Simulate Chromium's InsertParagraphSeparatorCommand creating a <div> and cloning active inline spans.
+  const newLine = doc.createElement('div');
+  if (wrapper) {
+    const clonedCaret = doc.createElement('span');
+    clonedCaret.dataset.noteInlineCaret = wrapper.dataset.noteInlineCaret ?? '';
+    clonedCaret.append(doc.createElement('br'));
+    newLine.append(clonedCaret);
+    const parentBlock = wrapper.closest('div,p') !== editor ? wrapper.closest('div,p') : null;
+    if (parentBlock && editor.contains(parentBlock)) parentBlock.after(newLine);
+    else editor.append(newLine);
+    sel.collapse(clonedCaret, 0);
+  } else if (anchor instanceof Text) {
+    const parentBlock = anchor.parentElement && anchor.parentElement !== editor && anchor.parentElement.matches('div,p')
+      ? anchor.parentElement
+      : null;
+    const rest = anchor.data.slice(sel.anchorOffset);
+    anchor.data = anchor.data.slice(0, sel.anchorOffset);
+    if (rest) {
+      const restText = doc.createTextNode(rest);
+      newLine.append(restText);
+      if (parentBlock) parentBlock.after(newLine);
+      else editor.append(newLine);
+      sel.collapse(restText, 0);
+    } else {
+      newLine.append(doc.createElement('br'));
+      if (parentBlock) parentBlock.after(newLine);
+      else editor.append(newLine);
+      sel.collapse(newLine, 0);
+    }
+  } else {
+    newLine.append(doc.createElement('br'));
+    editor.append(newLine);
+    sel.collapse(newLine, 0);
+  }
+
+  act(() => {
+    fireEvent.input(editor, { inputType: 'insertParagraph' });
+  });
+}
+
+test('pasting, viewing, round-tripping, and copying mixed preimage/fibre notes preserves every space, break, and hybrid equation', () => {
+  const sample = [
+    'f^-1 ({r,y}) = {1,5}',
+    '',
+    String.raw`\(f\bigl(f^{-1}(\{r,y\})\bigr)\) = {r}`,
+    '',
+    'In this context, $[5]_f$ is the set of all inputs in the domain $A$ that map to the exact same output as $5$:',
+    String.raw`$$[5]_f = \{ x \in A \mid f(x) = f(5) \}$$`,
+    '',
+    '$[5]_f$ = {1,5}',
+  ].join('\n');
+
+  let saved = '';
+  const view = render(<Composer onSave={(body) => { saved = body; }} />);
+  const editor = screen.getByRole('textbox', { name: 'Your note' });
+  editor.ownerDocument.getSelection()!.collapse(editor, 0);
+
+  fireEvent.paste(editor, { clipboardData: { getData: (type: string) => type === 'text/plain' ? sample : '' } });
+
+  expect(editor.classList.contains('note-markdown')).toBe(false);
+  const sources = [...editor.querySelectorAll('[data-note-math-source]')].map((el) => el.getAttribute('data-note-math-source'));
+  expect(sources).toEqual([
+    'f^-1 ({r,y}) = {1,5}',
+    String.raw`\(f\bigl(f^{-1}(\{r,y\})\bigr)\) = {r}`,
+    '$[5]_f$',
+    '$A$',
+    '$5$',
+    String.raw`$$[5]_f = \{ x \in A \mid f(x) = f(5) \}$$`,
+    '$[5]_f$ = {1,5}',
+  ]);
+  expect(editor.querySelector('.note-math-block .katex-display')).not.toBeNull();
+
+  // Switching Source -> Visual keeps exact source without dropping spaces or doubling newlines.
+  fireEvent.click(screen.getByRole('button', { name: 'Source' }));
+  expect(editor.textContent).toBe(sample);
+  fireEvent.click(screen.getByRole('button', { name: 'Visual' }));
+  fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
+  expect(saved).toBe(sample);
+  view.unmount();
+
+  // Saved NoteBody renders all 7 equations and preserves exact original source on copy.
+  const rendered = render(<div className="note-body"><NoteBody body={saved} /></div>).container;
+  expect(rendered.querySelectorAll('.note-math')).toHaveLength(7);
+  expect(rendered.querySelector('.note-math-block .katex-display')).not.toBeNull();
+  const lastAtom = rendered.querySelectorAll('.note-math')[6];
+  const sel = document.getSelection()!;
+  const range = document.createRange();
+  range.selectNodeContents(lastAtom);
+  sel.removeAllRanges();
+  sel.addRange(range);
+  let copied = '';
+  fireEvent.copy(lastAtom, {
+    clipboardData: {
+      setData: (_t: string, v: string) => { copied = v; },
+      getData: () => copied,
+    },
+  });
+  expect(copied).toBe('$[5]_f$ = {1,5}');
+});
+
+test('typing multi-line equations and English sentences character-by-character never jumps lines or orphans caret wrappers', () => {
+  let saved = '';
+  render(<Composer onSave={(body) => { saved = body; }} />);
+  const editor = screen.getByRole('textbox', { name: 'Your note' });
+  editor.ownerDocument.getSelection()!.collapse(editor, 0);
+
+  for (const ch of 'f^-1 ({r,y}) = {1,5}') simulateBrowserChar(editor, ch);
+  expect(editor.querySelector('[data-note-math-source="f^-1 ({r,y}) = {1,5}"]')).not.toBeNull();
+
+  simulateBrowserEnter(editor);
+  simulateBrowserEnter(editor);
+
+  for (const ch of '$[5]_f$ = {1,5}') simulateBrowserChar(editor, ch);
+  expect(editor.querySelector('[data-note-math-source="$[5]_f$ = {1,5}"]')).not.toBeNull();
+
+  simulateBrowserEnter(editor);
+  for (const ch of 'I think this holds. A set S has |S| = 3.') simulateBrowserChar(editor, ch);
+
+  // No empty cloned [data-note-inline-caret] wrappers exist except directly after a terminal math atom.
+  for (const wrapper of editor.querySelectorAll('[data-note-inline-caret]')) {
+    expect(wrapper.previousElementSibling?.hasAttribute('data-note-math-source')).toBe(true);
+  }
+
+  fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
+  expect(saved).toBe('f^-1 ({r,y}) = {1,5}\n\n$[5]_f$ = {1,5}\nI think this holds. A set S has |S| = 3.');
+  expect([...editor.querySelectorAll('[data-note-math-source]')].map((el) => el.getAttribute('data-note-math-source'))).toEqual([
+    'f^-1 ({r,y}) = {1,5}',
+    '$[5]_f$ = {1,5}',
+    'S',
+    '|S| = 3',
+  ]);
+});
+
+test('Backspace, forward Delete, ArrowLeft, double-click edit, and optimistic (a+b)+c unwrap cleanly around math atoms', () => {
+  let saved = '';
+  render(<Composer onSave={(body) => { saved = body; }} />);
+  const editor = screen.getByRole('textbox', { name: 'Your note' });
+  const sel = editor.ownerDocument.getSelection()!;
+  sel.collapse(editor, 0);
+
+  // Typing (a+b)+ lifts + as postfix closure, then typing c + space unwraps and re-parses as binary addition (a + b) + c.
+  for (const ch of '(a+b)+') simulateBrowserChar(editor, ch);
+  expect(editor.querySelector('[data-note-math-source="(a+b)+"] annotation')?.textContent).toBe('(a + b)^{+}');
+  for (const ch of 'c ') simulateBrowserChar(editor, ch);
+  expect(editor.querySelector('[data-note-math-source="(a+b)+c"] annotation')?.textContent).toBe('(a + b) + c');
+
+  // ArrowLeft from trailing inline caret jumps directly before the math atom in a single step, and forward Delete unwraps its first char.
+  editor.replaceChildren();
+  sel.collapse(editor, 0);
+  for (const ch of '{1,5}') simulateBrowserChar(editor, ch);
+  const atom = editor.querySelector('[data-note-math-source="{1,5}"]')!;
+  expect(atom).not.toBeNull();
+
+  fireEvent.keyDown(editor, { key: 'ArrowLeft' });
+  expect(sel.anchorNode).toBe(editor);
+  expect(sel.anchorOffset).toBe(0);
+
+  const delForward = new InputEvent('beforeinput', { inputType: 'deleteContentForward', bubbles: true, cancelable: true });
+  act(() => { editor.dispatchEvent(delForward); });
+  expect(editor.querySelector('[data-note-math-source]')).toBeNull();
+  expect(editor.textContent?.replace(/\u200b/g, '')).toBe('1,5}');
+
+  // Backspace right after a math atom unwraps it minus its last character so edits happen in place.
+  editor.replaceChildren();
+  sel.collapse(editor, 0);
+  for (const ch of '$[5]_f$ = {1,5}') simulateBrowserChar(editor, ch);
+  const backspace = new InputEvent('beforeinput', { inputType: 'deleteContentBackward', bubbles: true, cancelable: true });
+  act(() => { editor.dispatchEvent(backspace); });
+  expect(editor.querySelector('[data-note-math-source]')).toBeNull();
+  expect(editor.textContent?.replace(/\u200b/g, '')).toBe('$[5]_f$ = {1,5');
+
+  // Completing with ", 9}" re-locks the updated formula cleanly.
+  for (const ch of ', 9}') simulateBrowserChar(editor, ch);
+  expect(editor.querySelector('[data-note-math-source="$[5]_f$ = {1,5, 9}"] annotation')?.textContent).toBe('{[5]_f} = \\{1,5,9\\}');
+
+  fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
+  expect(saved).toBe('$[5]_f$ = {1,5, 9}');
+});
+
+test('ordered lists start on 1.(space) and exit cleanly on Enter or Backspace on an empty item', () => {
+  let saved = '';
+  render(<Composer onSave={(body) => { saved = body; }} />);
+  const editor = screen.getByRole('textbox', { name: 'Your note' });
+  const sel = editor.ownerDocument.getSelection()!;
+  sel.collapse(editor, 0);
+
+  for (const ch of '1. ') simulateBrowserChar(editor, ch);
+  expect(editor.querySelector('ol > li')).not.toBeNull();
+  expect(editor.classList.contains('note-markdown')).toBe(true);
+
+  // Pressing Enter on the empty list item exits the list and restores empty plain-editor state.
+  simulateBrowserEnter(editor);
+  expect(editor.querySelector('ol')).toBeNull();
+  expect(editor.classList.contains('note-markdown')).toBe(false);
+  expect(editor.getAttribute('data-empty')).toBe('true');
+
+  fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
+  expect(saved).toBe('');
+});

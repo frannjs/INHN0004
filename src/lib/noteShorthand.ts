@@ -6,16 +6,18 @@ interface Expression {
   end: number;
   recognized: boolean;
   namedOperator?: boolean;
+  bridgedToken?: boolean;
 }
 
 const maxLength = 2048;
 const maxDepth = 12;
+const puaToken = /[\ue000-\ue8fe]\ue8ff*/uy;
 const identifier = /[A-Za-zΑ-Ωα-ωℕℤℚℝℂℙ𝔹ℓ][A-Za-zΑ-Ωα-ωℕℤℚℝℂℙ𝔹ℓ0-9]{0,31}/uy;
 const number = /\d{1,16}(?:\.\d{1,16})?/y;
-const infixRelation = /(?:\d{1,16}|[a-z])([RSTLE])(?:(?:_([A-Za-z0-9])|_\{([A-Za-z0-9,]+)\}|\^?([*+]))[ \t]?([a-z]|\d{1,16})|([a-z]|\d{1,16}))/y;
-const adjacentWord = /[\p{L}\p{N}_/\\^]/u;
-const canStart = /[A-Za-zΑ-Ωα-ωℕℤℚℝℂℙ𝔹ℓ\d({[|⌊⌈⟨⟦∅∞⊤⊥□¬∼∀∃⊨⊭⊢+\-−]/u;
-const standaloneSet = /^[A-Zℕℤℚℝℂℙ𝔹ΣΓΩ{[]/u;
+const infixRelation = /(?:\d{1,16}|[a-z])([RSTLE])(?:(?:_([A-Za-z0-9])|_\{([A-Za-z0-9,]+)\}|\^?([*+]))[ \t\u00a0]?([a-z]|\d{1,16})|([a-z]|\d{1,16}))/y;
+const adjacentWord = /[\p{L}\p{N}_/\\^\ue000-\ue8ff]/u;
+const canStart = /[A-Za-zΑ-Ωα-ωℕℤℚℝℂℙ𝔹ℓ\ue000-\ue8fe\d({[|⌊⌈⟨⟦∅∞⊤⊥□¬∼∀∃⊨⊭⊢+\-−]/u;
+const standaloneSet = /^[A-Zℕℤℚℝℂℙ𝔹ΣΓΩ{[\ue000-\ue8fe]/u;
 const indexLetters = new Set(['n', 'k', 'm', 'd', 'r', 'p', 'q']);
 
 const symbols: Record<string, string> = {
@@ -71,7 +73,7 @@ const relationWords: [string, string][] = [
 const productOperators: [string, string][] = [
   ['×', '\\times'], ['⋅', '\\cdot'], ['·', '\\cdot'], ['*', '\\cdot'],
   ['∘', '\\circ'], ['∩', '\\cap'], ['∧', '\\land'], ['/\\', '\\land'],
-  ['⊓', '\\sqcap'], ['⊗', '\\otimes'], ['⊙', '\\odot'], ['⋈', '\\bowtie'], ['⋆', '\\star'],
+  ['⊓', '\\sqcap'], ['⊗', '\\otimes'], ['⊙', '\\odot'], ['⋈', '\\bowtie'], ['⋉', '\\ltimes'], ['⋊', '\\rtimes'], ['⋆', '\\star'],
 ];
 const sumOperators: [string, string][] = [
   ['+', '+'], ['-', '-'], ['−', '-'], ['⊕', '\\oplus'],
@@ -243,11 +245,11 @@ function readExpression(source: string, start: number, end: number, owned: reado
   const char = (at: number) => at < limit ? source[at] : '';
   const ready = (at: number, text: string) => at + text.length <= limit && source.startsWith(text, at);
   const spaces = (at: number, multiline = false) => {
-    while (at < limit && (source[at] === ' ' || source[at] === '\t' || (multiline && /[\r\n]/u.test(source[at])))) at++;
+    while (at < limit && (source[at] === ' ' || source[at] === '\t' || source[at] === '\u00a0' || (multiline && /[\r\n]/u.test(source[at])))) at++;
     return at;
   };
   const word = (at: number, spelling: string) =>
-    /\s/u.test(source[at - 1] ?? '') && ready(at, spelling) && /[ \t]/u.test(char(at + spelling.length));
+    /\s/u.test(source[at - 1] ?? '') && ready(at, spelling) && /[ \t\u00a0]/u.test(char(at + spelling.length));
   const signAt = (at: number) => /^[+\-−]$/.test(char(at)) ? char(at).replace('−', '-') : '';
   const combine = (left: Expression, op: string, right: Expression): Expression =>
     ({ tex: left.tex + ' ' + op + ' ' + right.tex, end: right.end, recognized: true });
@@ -326,14 +328,19 @@ function readExpression(source: string, start: number, end: number, owned: reado
     if (first === '∅' || first === '∞' || first === '⊤' || first === '⊥' || first === '□') {
       return { tex: symbols[first], end: at + 1, recognized: true };
     }
+    puaToken.lastIndex = at;
+    const bridged = puaToken.exec(source)?.[0];
+    if (bridged && at + bridged.length <= limit && !/[\p{L}\p{N}\ue000-\ue8ff]/u.test(source[at + bridged.length] ?? '')) {
+      return { tex: bridged[0], end: at + bridged.length, recognized: false, bridgedToken: true };
+    }
     number.lastIndex = at;
     const digits = number.exec(source)?.[0];
-    if (digits && at + digits.length <= limit && !/[\p{L}\p{N}]/u.test(source[at + digits.length] ?? '')) {
+    if (digits && at + digits.length <= limit && !/[\p{L}\p{N}\ue000-\ue8ff]/u.test(source[at + digits.length] ?? '')) {
       return { tex: digits, end: at + digits.length, recognized: false };
     }
     identifier.lastIndex = at;
     const name = identifier.exec(source)?.[0];
-    if (!name || at + name.length > limit || /[\p{L}\p{N}]/u.test(source[at + name.length] ?? '')) return null;
+    if (!name || at + name.length > limit || /[\p{L}\p{N}\ue000-\ue8ff]/u.test(source[at + name.length] ?? '')) return null;
     if (name in symbols) return { tex: symbols[name], end: at + name.length, recognized: true };
     if (name in namedOperators) return { tex: namedOperators[name], end: at + name.length, recognized: false, namedOperator: true };
     if (!names && name.length !== 1) return null;
@@ -379,7 +386,10 @@ function readExpression(source: string, start: number, end: number, owned: reado
     if (!base) return null;
     const rawBase = source.slice(baseStart, base.end);
     const numericBase = /^\d/.test(rawBase);
-    const callableBase = Boolean(base.namedOperator) || (!numericBase && [...rawBase].length === 1 && /[\p{L}]/u.test(rawBase));
+    const parenCallable = rawBase.startsWith('(') && base.recognized;
+    const callableBase = Boolean(base.namedOperator || base.bridgedToken)
+      || (!numericBase && [...rawBase].length === 1 && /[\p{L}]/u.test(rawBase))
+      || parenCallable;
     let result: Expression = { ...base, tex: sign + base.tex };
     const used = new Set<string>();
 
@@ -409,13 +419,21 @@ function readExpression(source: string, start: number, end: number, owned: reado
         }
       }
 
-      // Function / predicate / operator calls f(x), P(x, y), gcd(a, b), f^-1(Y), Res*(K) and bracketed G[U], Pr[A].
-      if (callableBase && char(result.end) === '(') {
-        const parsedArgs = commaList(result.end + 1, ')', depth, false, false);
+      // Function / predicate / operator calls f(x), f^-1 ({r,y}), P(x, y), gcd(a, b), Res*(K) and bracketed G[U], Pr[A].
+      const callOpen = callableBase ? spaces(result.end) : -1;
+      if (callableBase && callOpen >= 0 && char(callOpen) === '(') {
+        const hasSpaceBeforeParen = callOpen > result.end;
+        const parsedArgs = commaList(callOpen + 1, ')', depth, false, false);
         if (parsedArgs && parsedArgs.items.length > 0 && char(parsedArgs.next) === ')') {
+          const allowSpacedCall = !hasSpaceBeforeParen
+            || (!parenCallable && (
+              used.size > 0
+              || Boolean(result.namedOperator)
+              || parsedArgs.items.some((item) => item.recognized)
+            ));
           const closeEnd = parsedArgs.next + 1;
           const callRaw = source.slice(baseStart, closeEnd);
-          if (!(callRaw === 'a(n)' && /^[ \t]+[a-z]/u.test(source.slice(closeEnd, limit)))) {
+          if (allowSpacedCall && !(callRaw === 'a(n)' && /^[ \t\u00a0]+[a-z]/u.test(source.slice(closeEnd, limit)))) {
             result = {
               tex: result.tex + '(' + parsedArgs.items.map((item) => item.tex).join(',') + ')',
               end: closeEnd,
@@ -440,7 +458,7 @@ function readExpression(source: string, start: number, end: number, owned: reado
       if (char(result.end) === '!' && char(result.end + 1) !== '=' && char(result.end + 1) !== '!') {
         const parenBase = rawBase.startsWith('(');
         const varFactorial = /^[b-z]$/.test(rawBase);
-        const precededByLabel = /\b(?:step|chapter|part|sheet|problem|exercise|page|item|case)[ \t]+$/iu.test(source.slice(Math.max(0, at - 20), at));
+        const precededByLabel = /\b(?:step|chapter|part|sheet|problem|exercise|page|item|case)[ \t\u00a0]+$/iu.test(source.slice(Math.max(0, at - 20), at));
         const numFactorial = numericBase && !precededByLabel;
         if ((parenBase || varFactorial || numFactorial) && !used.has('^') && !used.has('_')) {
           result = { tex: result.tex + '!', end: result.end + 1, recognized: true };
@@ -600,7 +618,7 @@ function readExpression(source: string, start: number, end: number, owned: reado
     const colonAt = spaces(result.end);
     if (depth === 0 && !insideBars && char(colonAt) === ':' && char(colonAt + 1) !== '=') {
       const rawFn = source.slice(at, result.end).trim();
-      if (/^(?:[A-Za-zΑ-Ωα-ω](?:_\{?[^}\s]+\}?|')*)$/u.test(rawFn)) {
+      if (/^(?:[\ue000-\ue8fe]\ue8ff*|[A-Za-zΑ-Ωα-ω](?:_\{?[^}\s]+\}?|')*)$/u.test(rawFn)) {
         const mapping = expression(spaces(colonAt + 1), depth + 1, names);
         if (mapping?.recognized && /\\(?:to|mapsto|hookrightarrow|twoheadrightarrow|rightarrowtail)\b/.test(mapping.tex)) {
           return { tex: result.tex + ': ' + mapping.tex, end: mapping.end, recognized: true };
@@ -644,7 +662,7 @@ function readExpression(source: string, start: number, end: number, owned: reado
     return result;
   }
 
-  const modulo = moduloWords.find((candidate) => ready(start, candidate) && /[ \t]/u.test(char(start + candidate.length)));
+  const modulo = moduloWords.find((candidate) => ready(start, candidate) && /[ \t\u00a0]/u.test(char(start + candidate.length)));
   if (modulo) {
     const modulus = power(spaces(start + modulo.length), 0, false);
     if (modulus && /^\d/u.test(modulus.tex)) {
@@ -655,14 +673,25 @@ function readExpression(source: string, start: number, end: number, owned: reado
 }
 
 function canPromoteStandaloneUppercase(source: string, start: number, end: number, limit: number) {
-  if (end !== start + 1 || !/^[A-Z]$/.test(source[start])) return false;
+  if (end !== start + 1 || !/^[A-HJ-Z]$/.test(source[start])) return false;
   const next = source[end] ?? '';
   const afterNext = source[end + 1] ?? '';
   // Leave abbreviations (U.S.), contractions/possessives (I'm, A's), C++, and unfinished definitions (A = {1,2) literal.
   if (next === '.' && /\p{L}/u.test(afterNext)) return false;
   if ((next === "'" || next === '’') && /\p{L}/u.test(afterNext)) return false;
   if (next === '+' && afterNext === '+') return false;
-  if (/^[ \t]*:?=[ \t]*(?:$|[{([]|\r|\n)/u.test(source.slice(end, limit))) return false;
+  if (/^[ \t\u00a0]*:?=[ \t\u00a0]*(?:$|[{([]|\r|\n)/u.test(source.slice(end, limit))) return false;
+  // Leave English indefinite article "A" at the start of a sentence ("A set", "A relation") literal unless followed by a comma/symbol/short variable.
+  if (source[start] === 'A') {
+    const before = source.slice(Math.max(0, start - 4), start);
+    const atSentenceStart = start === 0 || /(?:^|[\r\n]|[.!?][ \t\u00a0]+)$/u.test(before);
+    if (atSentenceStart && /^[ \t\u00a0]+[a-z]{2,}\b/u.test(source.slice(end, Math.min(limit, end + 24)))) {
+      const nextWord = /^[ \t\u00a0]+([a-z]{2,})\b/u.exec(source.slice(end, Math.min(limit, end + 24)))?.[1] ?? '';
+      if (!/^(?:be|is|has|in|not|and|or|iff|mod|modulo|module|union|intersection|setminus|cup|cap|subset|subseteq|supset|supseteq|equals|implies)$/.test(nextWord)) {
+        return false;
+      }
+    }
+  }
   return true;
 }
 

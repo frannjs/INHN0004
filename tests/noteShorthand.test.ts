@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { hasNoteMarkdown } from '../src/lib/noteMarkdownSyntax';
 import { findNoteMath } from '../src/lib/noteMath';
+import { findNoteNotation } from '../src/lib/noteNotation';
 import { findNoteShorthand } from '../src/lib/noteShorthand';
 
 const format = (source: string) => findNoteShorthand(source).map(({ start, end, math }) => [source.slice(start, end), math]);
@@ -135,6 +137,71 @@ describe('note shorthand', () => {
     expect(format(note)).toEqual([
       ['A = {apple,\nbanana}', 'A = \\{\\mathrm{apple},\\mathrm{banana}\\}'],
       ['B = {}', 'B = \\{\\}'],
+    ]);
+  });
+
+  it('supports spaced function calls, composed calls, semijoins, and non-breaking spaces while keeping English prose literal', () => {
+    expect(format('f^-1 ({r,y}) = {1,5}, f ({r,y}) = {r}, gcd (a, b) = 1, (f ∘ g)(x) = z, (1, 2)(2, 3), R ⋉ S, and R ⋊ S.')).toEqual([
+      ['f^-1 ({r,y}) = {1,5}', 'f^{-1}(\\{r,y\\}) = \\{1,5\\}'],
+      ['f ({r,y}) = {r}', 'f(\\{r,y\\}) = \\{r\\}'],
+      ['gcd (a, b) = 1', '\\gcd(a,b) = 1'],
+      ['(f ∘ g)(x) = z', '(f \\circ g)(x) = z'],
+      ['(1, 2)(2, 3)', '(1,2)(2,3)'],
+      ['R ⋉ S', 'R \\ltimes S'],
+      ['R ⋊ S', 'R \\rtimes S'],
+    ]);
+    expect(format('f^-1\u00a0({r,y})\u00a0=\u00a0{1,5}; x\u00a0in\u00a0A; A\u00a0union\u00a0B; a\u00a0≡\u00a0b\u00a0modulo\u00a05.')).toEqual([
+      ['f^-1\u00a0({r,y})\u00a0=\u00a0{1,5}', 'f^{-1}(\\{r,y\\}) = \\{1,5\\}'],
+      ['x\u00a0in\u00a0A', 'x \\in A'],
+      ['A\u00a0union\u00a0B', 'A \\cup B'],
+      ['a\u00a0≡\u00a0b\u00a0modulo\u00a05', 'a \\equiv b\\pmod{5}'],
+    ]);
+    expect(format('I think this holds. A set S and a relation R on A satisfy E*. Take a (small) step for a(n) element.')).toEqual([
+      ['S', 'S'],
+      ['R', 'R'],
+      ['A', 'A'],
+      ['E*', 'E^{*}'],
+    ]);
+  });
+
+  it('unifies hybrid explicit TeX and shorthand equations without disturbing standalone tokens or prose dashes', () => {
+    const sample = [
+      'f^-1 ({r,y}) = {1,5}',
+      '',
+      String.raw`\(f\bigl(f^{-1}(\{r,y\})\bigr)\) = {r}`,
+      '',
+      'In this context, $[5]_f$ is the set of all inputs in the domain $A$ that map to the exact same output as $5$:',
+      String.raw`$$[5]_f = \{ x \in A \mid f(x) = f(5) \}$$`,
+      '',
+      '$[5]_f$ = {1,5}',
+    ].join('\n');
+
+    expect(hasNoteMarkdown(sample)).toBe(false);
+    expect(hasNoteMarkdown('Compare $[5]_f$ with $[1]_f$ and $R^*$ with $S^*$.')).toBe(false);
+
+    const parsed = findNoteNotation(sample).expressions.map((expr) => [
+      sample.slice(expr.start, expr.end),
+      expr.math,
+      expr.display,
+    ]);
+    expect(parsed).toEqual([
+      ['f^-1 ({r,y}) = {1,5}', 'f^{-1}(\\{r,y\\}) = \\{1,5\\}', false],
+      [String.raw`\(f\bigl(f^{-1}(\{r,y\})\bigr)\) = {r}`, String.raw`{f\bigl(f^{-1}(\{r,y\})\bigr)} = \{r\}`, false],
+      ['$[5]_f$', '[5]_f', false],
+      ['$A$', 'A', false],
+      ['$5$', '5', false],
+      [String.raw`$$[5]_f = \{ x \in A \mid f(x) = f(5) \}$$`, String.raw`[5]_f = \{ x \in A \mid f(x) = f(5) \}`, true],
+      ['$[5]_f$ = {1,5}', '{[5]_f} = \\{1,5\\}', false],
+    ]);
+
+    const moreHybrid = '$[5]_f$ = 5, $f^{-1}$ ({r,y}) = {1,5}, x in $[5]_f$, $f$: A -> B, and Case 1: $a = 1$ - $b = 2$.';
+    expect(findNoteNotation(moreHybrid).expressions.map((expr) => [moreHybrid.slice(expr.start, expr.end), expr.math])).toEqual([
+      ['$[5]_f$ = 5', '{[5]_f} = 5'],
+      ['$f^{-1}$ ({r,y}) = {1,5}', '{f^{-1}}(\\{r,y\\}) = \\{1,5\\}'],
+      ['x in $[5]_f$', 'x \\in {[5]_f}'],
+      ['$f$: A -> B', '{f}: A \\to B'],
+      ['$a = 1$', 'a = 1'],
+      ['$b = 2$', 'b = 2'],
     ]);
   });
 });

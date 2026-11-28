@@ -13,9 +13,246 @@ export function createNoteInlineCaret(document: Document, id = '') {
 }
 
 export function editorTextWithoutCaret(text: Text) {
-  const parent = text.parentElement;
-  return parent?.matches(noteInlineCaretSelector) && parent.firstChild === text && text.data.startsWith(caretSpacer)
-    ? text.data.slice(caretSpacer.length) : text.data;
+  const cleaned = text.data.includes(caretSpacer) ? text.data.replace(/\u200b/g, '') : text.data;
+  return cleaned.includes('\u00a0') ? cleaned.replace(/\u00a0/g, ' ') : cleaned;
+}
+
+function mergeAdjacentTextNodes(textNode: Text, offset: number): { textNode: Text; offset: number } {
+  let finalOffset = Math.min(Math.max(0, offset), textNode.data.length);
+  while (textNode.previousSibling instanceof Text) {
+    const prev = textNode.previousSibling;
+    textNode.data = prev.data + textNode.data;
+    finalOffset += prev.data.length;
+    prev.remove();
+  }
+  while (textNode.nextSibling instanceof Text) {
+    const next = textNode.nextSibling;
+    textNode.data += next.data;
+    next.remove();
+  }
+  return { textNode, offset: finalOffset };
+}
+
+/**
+ * Unwrap inline caret-spacer wrappers once real text has been typed into them,
+ * and strip stray zero-width spacers without disturbing the active selection.
+ */
+export function cleanupNoteInlineCarets(editor: HTMLElement) {
+  const doc = editor.ownerDocument;
+  const selection = doc.getSelection();
+
+  for (const wrapper of Array.from(editor.querySelectorAll<HTMLElement>(noteInlineCaretSelector))) {
+    const parent = wrapper.parentNode;
+    if (!parent) continue;
+    const anchorNode = selection?.anchorNode ?? null;
+    const anchorOffset = selection?.anchorOffset ?? 0;
+    const focusNode = selection?.focusNode ?? null;
+    const focusOffset = selection?.focusOffset ?? 0;
+
+    const first = wrapper.firstChild;
+    const onlyEmptySpacer = wrapper.childNodes.length === 1 && first instanceof Text && first.data === caretSpacer;
+    if (onlyEmptySpacer) {
+      const holdsSelection = Boolean(selection && (
+        anchorNode === wrapper || anchorNode === first || focusNode === wrapper || focusNode === first
+      ));
+      const afterAtom = wrapper.previousSibling instanceof HTMLElement && (
+        wrapper.previousSibling.hasAttribute('data-note-math-source') ||
+        wrapper.previousSibling.hasAttribute('data-note-inline-edit-id')
+      );
+      if (holdsSelection || afterAtom) continue;
+      const idx = (anchorNode === parent || focusNode === parent)
+        ? Array.from(parent.childNodes).indexOf(wrapper)
+        : -1;
+      wrapper.remove();
+      if (selection && idx >= 0 && anchorNode && focusNode) {
+        const aOff = anchorNode === parent && anchorOffset > idx ? anchorOffset - 1 : anchorOffset;
+        const fOff = focusNode === parent && focusOffset > idx ? focusOffset - 1 : focusOffset;
+        selection.setBaseAndExtent(anchorNode, aOff, focusNode, fOff);
+      }
+      continue;
+    }
+
+    const wrapperIndex = Array.from(parent.childNodes).indexOf(wrapper);
+    if (wrapper.childNodes.length === 0) {
+      let aNode = anchorNode;
+      let aOff = anchorOffset;
+      let fNode = focusNode;
+      let fOff = focusOffset;
+      let touched = false;
+      if (anchorNode === wrapper) { aNode = parent; aOff = wrapperIndex; touched = true; }
+      else if (anchorNode === parent && anchorOffset > wrapperIndex) { aOff = anchorOffset - 1; touched = true; }
+      if (focusNode === wrapper) { fNode = parent; fOff = wrapperIndex; touched = true; }
+      else if (focusNode === parent && focusOffset > wrapperIndex) { fOff = focusOffset - 1; touched = true; }
+      wrapper.remove();
+      if (touched && selection && aNode && fNode && editor.contains(aNode) && editor.contains(fNode)) {
+        selection.setBaseAndExtent(aNode, aOff, fNode, fOff);
+      }
+      continue;
+    }
+
+    let aNode: Node | null = anchorNode;
+    let aOff = anchorOffset;
+    let fNode: Node | null = focusNode;
+    let fOff = focusOffset;
+    let touched = false;
+
+    if (anchorNode === wrapper) {
+      aNode = parent;
+      aOff = wrapperIndex + anchorOffset;
+      touched = true;
+    } else if (anchorNode === parent && anchorOffset > wrapperIndex) {
+      aOff = anchorOffset + wrapper.childNodes.length - 1;
+      touched = true;
+    }
+    if (focusNode === wrapper) {
+      fNode = parent;
+      fOff = wrapperIndex + focusOffset;
+      touched = true;
+    } else if (focusNode === parent && focusOffset > wrapperIndex) {
+      fOff = focusOffset + wrapper.childNodes.length - 1;
+      touched = true;
+    }
+
+    const unwrappedTextChildren: Text[] = [];
+    for (const child of Array.from(wrapper.childNodes)) {
+      if (!(child instanceof Text)) continue;
+      unwrappedTextChildren.push(child);
+      if (child.data.includes(caretSpacer)) {
+        const beforeAnchor = child === anchorNode
+          ? (child.data.slice(0, anchorOffset).match(/\u200b/g)?.length ?? 0)
+          : 0;
+        const beforeFocus = child === focusNode
+          ? (child.data.slice(0, focusOffset).match(/\u200b/g)?.length ?? 0)
+          : 0;
+        child.data = child.data.replace(/\u200b/g, '');
+        if (child === anchorNode) {
+          aNode = child;
+          aOff = Math.max(0, anchorOffset - beforeAnchor);
+          touched = true;
+        }
+        if (child === focusNode) {
+          fNode = child;
+          fOff = Math.max(0, focusOffset - beforeFocus);
+          touched = true;
+        }
+      } else if (child === anchorNode || child === focusNode) {
+        touched = true;
+      }
+    }
+
+    wrapper.replaceWith(...wrapper.childNodes);
+
+    for (const t of unwrappedTextChildren) {
+      if (!t.parentNode) continue;
+      if (t.data.length === 0) {
+        const tIdx = Array.from(parent.childNodes).indexOf(t);
+        if (aNode === t) { aNode = parent; aOff = tIdx; touched = true; }
+        if (fNode === t) { fNode = parent; fOff = tIdx; touched = true; }
+        t.remove();
+        continue;
+      }
+      while (t.previousSibling instanceof Text) {
+        const prev = t.previousSibling;
+        const prevLen = prev.data.length;
+        t.data = prev.data + t.data;
+        if (aNode === t) { aOff += prevLen; touched = true; }
+        else if (aNode === prev) { aNode = t; touched = true; }
+        if (fNode === t) { fOff += prevLen; touched = true; }
+        else if (fNode === prev) { fNode = t; touched = true; }
+        prev.remove();
+      }
+      while (t.nextSibling instanceof Text) {
+        const next = t.nextSibling;
+        const curLen = t.data.length;
+        t.data += next.data;
+        if (aNode === next) { aNode = t; aOff += curLen; touched = true; }
+        if (fNode === next) { fNode = t; fOff += curLen; touched = true; }
+        next.remove();
+      }
+    }
+
+    if (touched && selection && aNode && fNode && editor.contains(aNode) && editor.contains(fNode)) {
+      selection.setBaseAndExtent(aNode, aOff, fNode, fOff);
+    }
+  }
+}
+
+/**
+ * Replace `range` inline without `document.execCommand('insertHTML')`, which in Blink/WebKit
+ * splits lines/blocks around KaTeX's `.vlist-t` inline-tables and `contenteditable="false"` spans.
+ */
+export function replaceNoteInlineRange(
+  editor: HTMLElement,
+  range: Range,
+  nodes: readonly Node[],
+  caretMode: 'end' | { textNode: Text; offset: number } = 'end',
+) {
+  const doc = editor.ownerDocument;
+  const selection = doc.getSelection();
+  if (!selection || !editor.contains(range.commonAncestorContainer)) return false;
+
+  const fragment = doc.createDocumentFragment();
+  for (const node of nodes) fragment.append(node);
+  const lastInserted = nodes.at(-1) ?? null;
+
+  range.deleteContents();
+  range.insertNode(fragment);
+
+  // Clean up any 0-length Text nodes left behind by Range.insertNode splitting at offset 0/length.
+  const parent = lastInserted?.parentNode;
+  if (parent) {
+    for (const child of Array.from(parent.childNodes)) {
+      if (child instanceof Text && child.data.length === 0 && child !== lastInserted) child.remove();
+    }
+  }
+
+  if (caretMode !== 'end') {
+    const merged = mergeAdjacentTextNodes(caretMode.textNode, caretMode.offset);
+    selection.collapse(merged.textNode, merged.offset);
+    return true;
+  }
+
+  if (!lastInserted) return true;
+  if (lastInserted instanceof Text) {
+    const merged = mergeAdjacentTextNodes(lastInserted, lastInserted.data.length);
+    selection.collapse(merged.textNode, merged.offset);
+    return true;
+  }
+
+  const next = lastInserted.nextSibling;
+  if (next instanceof HTMLElement && next.matches(noteInlineCaretSelector) && next.firstChild instanceof Text) {
+    const inner = next.firstChild;
+    if (!inner.data.startsWith(caretSpacer)) inner.data = caretSpacer + inner.data;
+    selection.collapse(inner, caretSpacer.length);
+    return true;
+  }
+  if (next instanceof Text && next.data.length > 0) {
+    selection.collapse(next, 0);
+    return true;
+  }
+
+  const continuation = createNoteInlineCaret(doc);
+  lastInserted.parentNode?.insertBefore(continuation, lastInserted.nextSibling);
+  selection.collapse(continuation.firstChild!, caretSpacer.length);
+  return true;
+}
+
+/** Keep the active caret visible inside `.note-editor-input` overflow without scrolling the page. */
+export function keepNoteCaretVisible(editor: HTMLElement) {
+  if (editor.scrollHeight <= editor.clientHeight) return;
+  const selection = editor.ownerDocument.getSelection();
+  if (!selection?.rangeCount || !selection.isCollapsed) return;
+  const range = selection.getRangeAt(0);
+  if (!editor.contains(range.commonAncestorContainer)) return;
+  const caretRect = range.getBoundingClientRect?.();
+  const editorRect = editor.getBoundingClientRect?.();
+  if (!caretRect || !editorRect || (caretRect.height === 0 && caretRect.top === 0)) return;
+  const pad = 8;
+  if (caretRect.bottom > editorRect.bottom - pad) {
+    editor.scrollTop += caretRect.bottom - (editorRect.bottom - pad);
+  } else if (caretRect.top < editorRect.top + pad) {
+    editor.scrollTop -= (editorRect.top + pad) - caretRect.top;
+  }
 }
 
 function elementAt(node: Node) {
@@ -262,8 +499,17 @@ export function preserveNoteLineBreaks(editor: HTMLElement) {
   const anchor = { node: selection?.anchorNode ?? null, offset: selection?.anchorOffset ?? 0 };
   const focus = { node: selection?.focusNode ?? null, offset: selection?.focusOffset ?? 0 };
   const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, {
-    acceptNode: (node) => node.parentElement?.closest('code,pre,' + atomicElement)
-      ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+    acceptNode: (node) => {
+      const parent = node.parentElement;
+      if (!parent) return NodeFilter.FILTER_REJECT;
+      if (parent.closest('code,pre,' + atomicElement)) return NodeFilter.FILTER_REJECT;
+      if (structuralParentTags.has(parent.tagName)) return NodeFilter.FILTER_REJECT;
+      if (node instanceof Text && /^[ \t\r\n]+$/u.test(node.data)
+        && (isBlockNode(node.previousSibling) || isBlockNode(node.nextSibling))) {
+        return NodeFilter.FILTER_REJECT;
+      }
+      return NodeFilter.FILTER_ACCEPT;
+    },
   });
   const lines: Text[] = [];
   while (walker.nextNode()) {
@@ -293,7 +539,7 @@ export function preserveNoteLineBreaks(editor: HTMLElement) {
   }
 }
 
-function placeCaretAfterInserted(editor: HTMLElement, target: Node) {
+export function placeCaretAfterInserted(editor: HTMLElement, target: Node) {
   const doc = editor.ownerDocument;
   const selection = doc.getSelection();
   if (!selection) return;
@@ -304,7 +550,7 @@ function placeCaretAfterInserted(editor: HTMLElement, target: Node) {
   const caret = doc.createRange();
   if (leaf instanceof Text) {
     caret.setStart(leaf, leaf.length);
-  } else if (leaf instanceof Element && leaf.matches(atomicElement) && !leaf.classList.contains('note-math-block')) {
+  } else if (leaf instanceof Element && leaf.matches(atomicElement)) {
     if (leaf.nextSibling instanceof Text && leaf.nextSibling.length) {
       caret.setStart(leaf.nextSibling, 0);
     } else {
@@ -314,7 +560,7 @@ function placeCaretAfterInserted(editor: HTMLElement, target: Node) {
     }
   } else if (leaf instanceof Element && leaf.tagName === 'BR' && leaf.parentNode) {
     caret.setStartBefore(leaf);
-  } else if (leaf instanceof Element && leaf !== editor && (leaf.classList.contains('note-math-block') || leaf.tagName === 'HR' || leaf.tagName === 'TABLE')) {
+  } else if (leaf instanceof Element && leaf !== editor && (leaf.tagName === 'HR' || leaf.tagName === 'TABLE')) {
     caret.setStartAfter(leaf);
   } else {
     caret.setStart(leaf, leaf.childNodes.length);
@@ -390,7 +636,7 @@ export function insertBlockNoteFragment(
   const doc = editor.ownerDocument;
   const selection = doc.getSelection();
   const children = Array.from(fragment.childNodes).filter((node) =>
-    !(node instanceof Text && !node.data.trim() && fragment.children.length > 0)
+    !(node instanceof Text && /[\r\n]/u.test(node.data) && !node.data.trim() && fragment.children.length > 0)
   );
   if (!children.length) return false;
   const clean = doc.createDocumentFragment();

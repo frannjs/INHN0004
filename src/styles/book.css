@@ -223,11 +223,16 @@ body {
   color: #ececee; font: 14px/1.65 var(--font-sans); white-space: pre-wrap; overflow-wrap: anywhere;
   outline: none;
 }
-.note-editor-math-atom { display: inline-block; max-width: 100%; cursor: text; }
-.note-editor-math-atom.note-math-block { display: block; }
+.note-editor-math-atom { display: inline; max-width: 100%; cursor: pointer; border-radius: 4px; transition: background 100ms ease; }
+.note-editor-math-atom:hover { background: #ffffff0f; }
+.note-editor-math-atom.note-math-block, .note-body > .note-math-block, .note-markdown .note-math-block { display: inline-block; width: 100%; vertical-align: top; }
+.note-editor-input.note-markdown { white-space: pre-wrap; }
+.note-editor-input.note-markdown :is(ul, ol, table, thead, tbody, tfoot, tr) { white-space: normal; }
+.note-editor-input.note-markdown :is(p, div, li, blockquote, th, td) { white-space: pre-wrap; }
+.note-editor-input.note-markdown pre { white-space: pre; }
 .note-composer > textarea.note-editor-input { background: transparent; border: 0; resize: vertical; }
 .note-math > .katex, .note-math > .katex-display { overflow-wrap: normal; }
-.note-math-block > .katex-display { margin: .4em 0; padding: .25em 0; }
+.note-math-block > .katex-display { margin: .4em 0; padding: .25em 0; overflow-x: auto; overflow-y: hidden; }
 .note-editor-input { position: relative; }
 .note-editor-input[data-empty="true"]::before {
   content: "Write a note…";
@@ -254,7 +259,6 @@ body {
 .note-markdown { white-space: normal; }
 .note-markdown-loading { color: var(--ink-secondary); }
 .note-markdown-fallback { white-space: pre-wrap; }
-.note-markdown .note-math-block { display: block; }
 .note-markdown :is(p, ul, ol, blockquote, pre, .note-markdown-table) { margin-block: .65em; }
 .note-markdown p { white-space: pre-line; }
 .note-markdown :is(h1, h2, h3, h4, h5, h6) { margin: .8em 0 .3em; color: var(--ink); font-size: 1em; line-height: 1.35; font-weight: 600; }

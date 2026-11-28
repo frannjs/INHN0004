@@ -2,16 +2,57 @@ import { type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef,
 import { hasNoteMarkdown } from '../../lib/noteMarkdownSyntax';
 import { findNoteNotation } from '../../lib/noteNotation';
 import { bold, decodeBody, encodeBody, italic, markdownMarks, notePlainText, underline, type Run } from './NoteBody';
-import { completeNoteMath, editNoteMathAtom, lockNoteMathAtoms, noteMathSeparators, noteMathSource, prepareNoteMathFragment, renderNoteMathAtoms } from './noteEditableMath';
-import { completeNoteMarkdown, makeEditableMarkdown, prepareNoteListPaste, readEditableMarkdown, startNoteBullet } from './noteEditableMarkdown';
+import {
+  backspaceNoteMathAtom,
+  completeNoteMath,
+  deleteForwardNoteMathAtom,
+  editNoteMathAtom,
+  lockNoteMathAtoms,
+  noteMathSeparators,
+  noteMathSource,
+  prepareNoteMathFragment,
+  renderNoteMathAtoms,
+} from './noteEditableMath';
+import {
+  completeNoteMarkdown,
+  exitNoteListItem,
+  makeEditableMarkdown,
+  prepareNoteListPaste,
+  readEditableMarkdown,
+  startNoteBullet,
+} from './noteEditableMarkdown';
 import { captureNoteEditor, NoteEditorHistory, restoreNoteEditor } from './noteEditorHistory';
-import { editorTextWithoutCaret, extractPastedNoteText, insertBlockNoteFragment, insertInlineNoteFragment, notePasteBlocks, preserveNoteLineBreaks, selectionInsideNoteLiteral, copySelectionWithMath, serializeSelectionWithMath } from './noteEditableSelection';
+import {
+  cleanupNoteInlineCarets,
+  copySelectionWithMath,
+  editorTextWithoutCaret,
+  extractPastedNoteText,
+  insertBlockNoteFragment,
+  insertInlineNoteFragment,
+  keepNoteCaretVisible,
+  noteInlineCaretSelector,
+  notePasteBlocks,
+  placeCaretAfterInserted,
+  preserveNoteLineBreaks,
+  selectionInsideNoteLiteral,
+  serializeSelectionWithMath,
+} from './noteEditableSelection';
 
 const formats = [
   { command: 'bold', label: 'Bold', key: 'b', mark: bold },
   { command: 'italic', label: 'Italic', key: 'i', mark: italic },
   { command: 'underline', label: 'Underline', key: 'u', mark: underline },
 ] as const;
+
+function isIgnoredEmptyEditorChild(node: Node): boolean {
+  if (node instanceof Text) return editorTextWithoutCaret(node).length === 0;
+  if (!(node instanceof HTMLElement)) return true;
+  if (node.matches(noteInlineCaretSelector)) {
+    const inner = node.firstChild;
+    return node.childNodes.length === 0 || (node.childNodes.length === 1 && inner instanceof Text && editorTextWithoutCaret(inner).length === 0);
+  }
+  return false;
+}
 
 function readEditor(editor: HTMLDivElement) {
   const runs: Run[] = [];
@@ -25,7 +66,7 @@ function readEditor(editor: HTMLDivElement) {
     let first = true;
     let previousBlock = false;
     const children = Array.from(parent.childNodes).filter((node): node is Text | HTMLElement =>
-      node instanceof HTMLElement || (node instanceof Text && node.length > 0)
+      !isIgnoredEmptyEditorChild(node) && (node instanceof HTMLElement || node instanceof Text)
     );
     for (const [index, node] of children.entries()) {
       const childBlock = node.nodeName === 'DIV' || node.nodeName === 'P';
@@ -118,7 +159,7 @@ function replacesWholeNote(editor: HTMLDivElement) {
   const after = before.cloneRange();
   before.setEnd(selected.startContainer, selected.startOffset);
   after.setStart(selected.endContainer, selected.endOffset);
-  const hasContent = (range: Range) => range.toString().trim()
+  const hasContent = (range: Range) => range.toString().replace(/\u200b/g, '').trim()
     || range.cloneContents().querySelector('hr,table,img,input,[data-note-math-source]');
   return !hasContent(before) && !hasContent(after);
 }
@@ -129,6 +170,20 @@ function listItemAtSelection(editor: HTMLDivElement) {
     (node instanceof Element ? node : node?.parentElement)?.closest('li');
   const item = itemAt(selection?.anchorNode);
   return item && editor.contains(item) && itemAt(selection?.focusNode) === item ? item : null;
+}
+
+function isSelectionAtListItemStart(li: HTMLElement, selection: Selection): boolean {
+  if (!selection.isCollapsed) return false;
+  const range = li.ownerDocument.createRange();
+  range.selectNodeContents(li);
+  range.setEnd(selection.anchorNode!, selection.anchorOffset);
+  if (range.toString().replace(/\u200b/g, '').length > 0) return false;
+  return !range.cloneContents().querySelector('[data-note-math-source],img,table,hr');
+}
+
+function isListItemEmpty(li: HTMLElement): boolean {
+  if ((li.textContent ?? '').replace(/\u200b/g, '').trim().length > 0) return false;
+  return !li.querySelector('[data-note-math-source],img,table,hr,ul,ol');
 }
 
 export function NoteEditor({ value, onChange, disabled, editorRef, onSave }: EditorProps) {
@@ -187,8 +242,14 @@ export function NoteEditor({ value, onChange, disabled, editorRef, onSave }: Edi
 
   const updateBody = (editor: HTMLDivElement, typing = false) => {
     const structured = Boolean(editor.querySelector(markdownStructure));
-    if (!editor.textContent && !structured) usesMarkdown.current = false;
-    editor.classList.toggle('note-markdown', !sourceMode && (usesMarkdown.current || structured));
+    const hasPlainContent = Boolean((editor.textContent ?? '').replace(/\u200b/g, ''));
+    const hasAtoms = Boolean(editor.querySelector('[data-note-math-source]'));
+    if (!hasPlainContent && !hasAtoms && !structured) usesMarkdown.current = false;
+    const nextMarkdownClass = !sourceMode && (usesMarkdown.current || structured);
+    if (nextMarkdownClass && !editor.classList.contains('note-markdown')) {
+      preserveNoteLineBreaks(editor);
+    }
+    editor.classList.toggle('note-markdown', nextMarkdownClass);
     const original = snapshot.current;
     const html = editor.innerHTML;
     const body = original && html === original.html ? original.body
@@ -216,62 +277,91 @@ export function NoteEditor({ value, onChange, disabled, editorRef, onSave }: Edi
     finally { writingVisual.current = false; }
   }
 
-  useEffect(() => {
+  const beforeInputHandlerRef = useRef<(event: InputEvent) => void>(() => {});
+  beforeInputHandlerRef.current = (event: InputEvent) => {
     const editor = editorRef.current;
-    if (!editor || disabled) return;
-    const beforeInput = (event: InputEvent) => {
-      if (writingVisual.current || !event.cancelable || event.isComposing) return;
-      if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') {
+    if (!editor || disabled || writingVisual.current || !event.cancelable || event.isComposing) return;
+    if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') {
+      event.preventDefault();
+      moveHistory(editor, event.inputType === 'historyUndo' ? -1 : 1);
+      return;
+    }
+    if (sourceMode) return;
+    lineEnd.current = null;
+
+    if (event.inputType === 'insertParagraph') {
+      const li = listItemAtSelection(editor);
+      if (li && isListItemEmpty(li) && visualChange(() => exitNoteListItem(editor, li))) {
         event.preventDefault();
-        moveHistory(editor, event.inputType === 'historyUndo' ? -1 : 1);
-        return;
-      }
-      if (sourceMode) return;
-      lineEnd.current = null;
-      if (isLineBreak(event.inputType)) {
-        const selection = editor.ownerDocument.getSelection();
-        if (selection?.isCollapsed && selection.anchorNode instanceof Text) {
-          lineEnd.current = { text: selection.anchorNode, offset: selection.anchorOffset };
-        }
-        return;
-      }
-      const text = event.inputType === 'insertText' ? event.data : null;
-      if (/^deleteContent(?:Backward|Forward)$/.test(event.inputType) && editor.querySelector('li')) {
-        const selection = editor.ownerDocument.getSelection();
-        if (selection?.rangeCount && !selection.isCollapsed && replacesWholeNote(editor)) {
-          const before = editor.innerHTML;
-          selection.selectAllChildren(editor);
-          const cleared = visualChange(() => {
-            const document = editor.ownerDocument;
-            document.execCommand('delete', false);
-            const item = editor.querySelector('li');
-            if (!editor.textContent && item) {
-              selection.collapse(item, 0);
-              document.execCommand(item.parentElement?.matches('ol') ? 'insertOrderedList' : 'insertUnorderedList', false);
-            }
-            return editor.innerHTML !== before;
-          });
-          if (cleared) {
-            event.preventDefault();
-            updateBody(editor);
-          }
-          return;
-        }
-      }
-      if (text === ' ' && visualChange(() => startNoteBullet(editor))) {
-        event.preventDefault();
-        usesMarkdown.current = true;
         updateBody(editor);
         return;
       }
-      if (text && !noteMathSeparators.test(text) && visualChange(() => completeNoteMath(editor, text))) {
-        event.preventDefault();
-        updateBody(editor, true);
+    }
+
+    if (isLineBreak(event.inputType)) {
+      const selection = editor.ownerDocument.getSelection();
+      if (selection?.isCollapsed && selection.anchorNode instanceof Text) {
+        lineEnd.current = { text: selection.anchorNode, offset: selection.anchorOffset };
       }
-    };
-    editor.addEventListener('beforeinput', beforeInput);
-    return () => editor.removeEventListener('beforeinput', beforeInput);
-  });
+      return;
+    }
+
+    if (/^deleteContent(?:Backward|Forward)$/.test(event.inputType)) {
+      const selection = editor.ownerDocument.getSelection();
+      if (editor.querySelector('li') && selection?.rangeCount && !selection.isCollapsed && replacesWholeNote(editor)) {
+        editor.replaceChildren();
+        usesMarkdown.current = false;
+        selection.collapse(editor, 0);
+        event.preventDefault();
+        updateBody(editor);
+        return;
+      }
+      if (event.inputType === 'deleteContentBackward' && selection?.isCollapsed) {
+        if (visualChange(() => backspaceNoteMathAtom(editor))) {
+          event.preventDefault();
+          cleanupNoteInlineCarets(editor);
+          updateBody(editor, true);
+          return;
+        }
+        const li = listItemAtSelection(editor);
+        if (li && isSelectionAtListItemStart(li, selection) && visualChange(() => exitNoteListItem(editor, li))) {
+          event.preventDefault();
+          updateBody(editor);
+          return;
+        }
+      }
+      if (event.inputType === 'deleteContentForward' && selection?.isCollapsed) {
+        if (visualChange(() => deleteForwardNoteMathAtom(editor))) {
+          event.preventDefault();
+          cleanupNoteInlineCarets(editor);
+          updateBody(editor, true);
+          return;
+        }
+      }
+    }
+
+    const text = event.inputType === 'insertText' ? event.data : null;
+    if (text === ' ' && visualChange(() => startNoteBullet(editor))) {
+      event.preventDefault();
+      usesMarkdown.current = true;
+      updateBody(editor);
+      keepNoteCaretVisible(editor);
+      return;
+    }
+    if (text && !noteMathSeparators.test(text) && visualChange(() => completeNoteMath(editor, text))) {
+      event.preventDefault();
+      updateBody(editor, true);
+      keepNoteCaretVisible(editor);
+    }
+  };
+
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || disabled) return;
+    const listener = (event: InputEvent) => beforeInputHandlerRef.current(event);
+    editor.addEventListener('beforeinput', listener);
+    return () => editor.removeEventListener('beforeinput', listener);
+  }, [disabled, editorRef]);
 
   const format = (command: typeof formats[number]['command']) => {
     const editor = editorRef.current;
@@ -314,10 +404,30 @@ export function NoteEditor({ value, onChange, disabled, editorRef, onSave }: Edi
 
     const finishPaste = () => {
       if (!sourceMode) lockNoteMathAtoms(editor);
-      if (wholeNote || markdown) usesMarkdown.current = markdown;
+      if (wholeNote || markdown) {
+        usesMarkdown.current = markdown;
+        editor.classList.toggle('note-markdown', !sourceMode && markdown);
+      }
       if (wholeNote) snapshot.current = { html: editor.innerHTML, body: text };
       updateBody(editor);
+      keepNoteCaretVisible(editor);
     };
+
+    // Plain + math notes (when not inside a structured Markdown note) keep raw text breaks
+    // identically to restoreEditor, avoiding block-splitter corruption around display equations.
+    if (!markdown && !listItem && nativeMath?.count && (wholeNote || (!usesMarkdown.current && !editor.querySelector(markdownStructure)))) {
+      if (wholeNote) {
+        editor.replaceChildren(nativeMath.fragment);
+        if (editor.lastChild) placeCaretAfterInserted(editor, editor.lastChild);
+        finishPaste();
+        return;
+      }
+      if (insertInlineNoteFragment(editor, nativeMath.fragment)) {
+        finishPaste();
+        return;
+      }
+    }
+
     if (useMarkup) {
       const fragment = markdown ? makeEditableMarkdown(doc, text) : nativeMath!.fragment;
       if (markdown && !multiline && fragment.childNodes.length === 1 && fragment.firstChild instanceof HTMLParagraphElement) {
@@ -384,38 +494,79 @@ export function NoteEditor({ value, onChange, disabled, editorRef, onSave }: Edi
         if (writingVisual.current) return;
         const editor = event.currentTarget;
         const input = event.nativeEvent as InputEvent;
+        const doc = editor.ownerDocument;
         const previousLine = lineEnd.current;
         lineEnd.current = null;
+
         if (!sourceMode && previousLine && isLineBreak(input.inputType) && editor.contains(previousLine.text)) {
-          const selection = editor.ownerDocument.getSelection();
-          const afterBreak = selection?.rangeCount && selection.getRangeAt(0).cloneRange();
-          if (afterBreak && previousLine.text.length >= previousLine.offset) {
-            // Insert the browser's line break before replacing the pending formula.
-            selection.collapse(previousLine.text, previousLine.offset);
-            visualChange(() => completeNoteMath(editor, '', true));
-            selection.removeAllRanges();
-            selection.addRange(afterBreak);
+          const selection = doc.getSelection();
+          if (selection?.rangeCount && previousLine.text.length >= previousLine.offset) {
+            // Anchor the new-line caret with a real DOM bookmark node so node insertions on the
+            // previous line never shift or invalidate child-index offsets on the new line.
+            const bookmark = doc.createElement('span');
+            bookmark.dataset.noteBreakBookmark = '1';
+            const postBreakRange = selection.getRangeAt(0).cloneRange();
+            postBreakRange.collapse(true);
+            postBreakRange.insertNode(bookmark);
+
+            if (editor.contains(previousLine.text) && previousLine.text.length >= previousLine.offset) {
+              selection.collapse(previousLine.text, previousLine.offset);
+              visualChange(() => completeNoteMath(editor, '', true));
+            }
+
+            if (bookmark.parentNode) {
+              const prevSib = bookmark.previousSibling;
+              const nextSib = bookmark.nextSibling;
+              if (prevSib instanceof Text && prevSib.data.length === 0) prevSib.remove();
+              const restore = doc.createRange();
+              if (nextSib instanceof Text) {
+                restore.setStart(nextSib, 0);
+              } else {
+                restore.setStartBefore(bookmark);
+              }
+              restore.collapse(true);
+              bookmark.remove();
+              selection.removeAllRanges();
+              selection.addRange(restore);
+            }
           }
         }
-        if (!sourceMode) lockNoteMathAtoms(editor);
-        const typing = input.inputType === 'insertText' && !input.isComposing;
-        if (sourceMode || !typing || !input.data || !/[\s,.;:!?*_~\x60]$/u.test(input.data)) {
-          updateBody(editor, typing);
-          return;
+
+        if (!sourceMode) {
+          cleanupNoteInlineCarets(editor);
+          lockNoteMathAtoms(editor);
         }
-        const typedSeparator = input.data && noteMathSeparators.test(input.data);
-        queueMicrotask(() => {
-          if (!editor.isConnected || editor.ownerDocument.activeElement !== editor || currentMode.current) return;
+
+        const typing = input.inputType === 'insertText' && !input.isComposing;
+        if (!sourceMode && typing && input.data && /[\s,.;:!?*_~\x60]$/u.test(input.data)) {
+          const typedSeparator = noteMathSeparators.test(input.data);
           const completedMath = typedSeparator && visualChange(() => completeNoteMath(editor, ''));
           if (!completedMath && visualChange(() => completeNoteMarkdown(editor))) {
             usesMarkdown.current = true;
             lockNoteMathAtoms(editor);
           }
-          updateBody(editor, true);
-        });
+        }
+        updateBody(editor, typing);
+        keepNoteCaretVisible(editor);
       }}
       onKeyDown={(event) => {
         if (/^(?:Arrow|Home|End|Page)/.test(event.key)) history.pauseTyping();
+        if (!sourceMode && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey && !event.nativeEvent.isComposing && event.key === 'ArrowLeft') {
+          const selection = event.currentTarget.ownerDocument.getSelection();
+          const anchor = selection?.anchorNode;
+          const wrapper = anchor instanceof Text ? anchor.parentElement : anchor instanceof HTMLElement ? anchor : null;
+          if (selection?.isCollapsed && wrapper?.matches(noteInlineCaretSelector)
+            && wrapper.childNodes.length === 1 && wrapper.firstChild instanceof Text && wrapper.firstChild.data === '\u200b'
+            && wrapper.previousSibling instanceof HTMLElement && noteMathSource(wrapper.previousSibling) !== null) {
+            event.preventDefault();
+            const before = event.currentTarget.ownerDocument.createRange();
+            before.setStartBefore(wrapper.previousSibling);
+            before.collapse(true);
+            selection.removeAllRanges();
+            selection.addRange(before);
+            return;
+          }
+        }
         if (!(event.metaKey || event.ctrlKey) || event.altKey || event.nativeEvent.isComposing) return;
         const key = event.key.toLowerCase();
         if (key === 'z' || (key === 'y' && event.ctrlKey)) {
@@ -460,6 +611,7 @@ export function NoteEditor({ value, onChange, disabled, editorRef, onSave }: Edi
         if (editor.innerHTML === before) {
           serialized.range.deleteContents();
         }
+        cleanupNoteInlineCarets(editor);
         updateBody(editor);
       }}
       onPaste={(event) => {
