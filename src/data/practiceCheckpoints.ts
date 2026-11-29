@@ -30,7 +30,7 @@ export const PRACTICE_CHECKPOINTS: PracticeCheckpoint[] = [
   { sheet: 4, week: 4, chapterId: 'ch04', afterSection: 'sec-4-5', sourceYear: 2026 },
   { sheet: 5, week: 5, chapterId: 'ch06', sourceYear: 2026 },
   { sheet: 6, week: 6, chapterId: 'ch07', afterSection: 'sec-7-3', sourceYear: 2026 },
-  { sheet: 7, week: 7, chapterId: 'ch09', sourceYear: 2025 },
+  { sheet: 7, week: 7, chapterId: 'ch09', sourceYear: 2026 },
   { sheet: 8, week: 8, chapterId: 'ch10', sourceYear: 2025 },
   {
     sheet: 9,

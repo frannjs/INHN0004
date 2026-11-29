@@ -1,6 +1,6 @@
 /** Internal review of Homework labels and discussion-week headers in the original PDFs.
- * Sheets 1–6: data/2026_content_newest/exercise sheets/ds26w-hn-XX.pdf.
- * Sheets 7–14: data/2025_content/exercise sheets/ds25w-hn-XX.pdf.
+ * Sheets 1–7: 2026 edition (Sheets 1–6 in data/2026_content_newest/exercise sheets/ds26w-hn-XX.pdf; Sheet 7 verified from 2026-11-27 release).
+ * Sheets 8–14: data/2025_content/exercise sheets/ds25w-hn-XX.pdf.
  * Academic editions are deliberately mixed until the later 2026 sheets are available.
  */
 export const PRACTICE_WEEK_REVIEW = [
@@ -10,7 +10,7 @@ export const PRACTICE_WEEK_REVIEW = [
   { sheet: 4, sourceYear: 2026, discussionWeek: '2026-11-09', homework: ['4.1', '4.4(a-e)', '4.5(a)'], readiness: 'Relation-property classification and closure/converse proofs through §4.5. 4.5(a) compares congruence relations whose definitions are supplied in the exercise.', later: '4.2 counterexamples and 4.3 Nerode are unmarked; 4.6 MU is explicitly optional. Do not wait for equivalence-class theory or MU.' },
   { sheet: 5, sourceYear: 2026, discussionWeek: '2026-11-16', homework: ['5.1', '5.2(a-c)', '5.3(a)', '5.5(a)'], readiness: 'Chapter 5 partial orders, Hasse diagrams, bounds, and ranking; Chapter 6 functions, images, injectivity, permutations, and cycles.', later: '5.4 lexicographic orders is unmarked; 5.6 weak-order classification is optional.' },
   { sheet: 6, sourceYear: 2026, discussionWeek: '2026-11-23', homework: ['6.1(a,b)', '6.2(a)', '6.3: run code/(a)', '6.4(a)'], readiness: 'Chapter 7 comparing cardinalities and function spaces, followed by a short finite-counting and inclusion–exclusion bridge. 6.1 explicitly asks for small enumerations without advanced formulas; 6.4(a) uses inclusion–exclusion on divisibility by 2, 7, and 11.', later: '6.5 stars-and-bars is unmarked. 6.6 lattices, 6.7 countability, and 6.8 poker are optional. Do not postpone this sheet until the advanced counting chapter.' },
-  { sheet: 7, sourceYear: 2025, discussionWeek: '2025-12-01', homework: ['7.1', '7.2: listed subcases', '7.3: run/explain code', '7.4(a): run code'], readiness: 'The rest of Chapter 8 and graph products from Chapter 9; 7.4 is assigned and must not be skipped when placing this week.', later: '7.5 is completely optional.' },
+  { sheet: 7, sourceYear: 2026, discussionWeek: '2026-11-30', homework: ['7.1(a-i..iii,b-i..ii,c-ii..iii,d-ii..iii)', '7.2(a)', '7.3(a,b)', '7.4(a): run code'], readiness: 'Chapter 8 allocations, double-counting, and cyclic Stirling numbers s_{n,k}; Chapter 4 & 9 adjacency matrices, repeated squaring, min-plus shortest paths, and graph automorphisms.', later: '7.4(c,d) and 7.6 are optional.' },
   { sheet: 8, sourceYear: 2025, discussionWeek: '2025-12-08', homework: ['8.1', '8.2', '8.3', '8.5(a,b)', '8.6(a)', '8.7(a,b)'], readiness: 'Chapter 10 covers degree sequences, trees, spanning trees, BFS/DFS; earlier counting and isomorphisms are also used.', later: 'Do not wait for planarity or number theory.' },
   { sheet: 9, sourceYear: 2025, discussionWeek: '2025-12-15', homework: ['9.1', '9.2(a,b)', '9.4(a,b)', '9.7'], readiness: 'Chapter 11 graph colouring/Eulerian/Hamiltonian topics plus the opening prime/divisibility portion of Chapter 12 for assigned 9.7.', later: 'Do not delay this week until modular arithmetic, EEA, or group theory. 9.6 is optional.' },
   { sheet: 10, sourceYear: 2025, discussionWeek: '2026-01-06', homework: ['10.1', '10.3(a)', '10.4(a,b)'], readiness: 'Chapter 12 EEA and modular calculations, earlier permutation/graph automorphisms, and the introductory group-operation/composition material of Chapter 13. Modular powers in 10.3(a) can be computed by repeated squaring.', later: 'Do not delay for unassigned 10.3(b-e), the full group-order/exponent theory, or the modular linear system 10.6.' },
@@ -24,10 +24,11 @@ export const PRACTICE_AUDIT_CHECKS = {
   expectedChapterCount: 15,
   expectedWeekCount: 14,
   sourceSheetPath: (sheet: number, sourceYear: number) => {
+    if (sheet === 7 && sourceYear === 2026) return undefined;
     const dir = sourceYear === 2026 ? '2026_content_newest' : '2025_content';
     return `data/${dir}/exercise sheets/ds${String(sourceYear).slice(-2)}w-hn-${String(sheet).padStart(2, '0')}.pdf`;
   },
-  expectedEditionForSheet: (sheet: number) => (sheet <= 6 ? 2026 : 2025),
+  expectedEditionForSheet: (sheet: number) => (sheet <= 7 ? 2026 : 2025),
   pinnedPlacements: [
     { sheet: 3, chapterId: 'ch04', afterSection: 'sec-4-4', beforeSection: 'sec-4-5' },
     { sheet: 4, chapterId: 'ch04', afterSection: 'sec-4-5', beforeSection: 'sec-4-6' },

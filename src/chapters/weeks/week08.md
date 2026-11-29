@@ -2,7 +2,7 @@ Bounded digit sums, threshold-multiplicity tuples, graph isomorphisms and automo
 
 ## 1. Bounded digit sums and threshold-multiplicity tuples
 
-Alongside the allocation table in [Week 7](?page=week07#w7-2), two constrained counting models appear regularly:
+Alongside the allocation table in [Week 7](?page=week07#w7-1), two constrained counting models appear regularly:
 
 1. **Digit sums in $[10^r] = \{1, \dots, 10^r\}$ with upper bound $d_i \le 9$:** Every integer in $\{0, \dots, 10^r - 1\}$ corresponds uniquely to an $r$-digit tuple $(d_1, \dots, d_r) \in \{0, \dots, 9\}^r$ (leading zeros are allowed: `006` represents $6$). At the endpoints of $[10^r]$, `0` has digit sum $0$ and `10^r` has digit sum $1$, so for any target sum $S \ge 2$ the count in $[10^r]$ equals the number of solutions to $d_1 + \dots + d_r = S$ with $0 \le d_i \le 9$. Stars and bars combined with PIE subtracts tuples with digits exceeding $9$ (shifting each violating digit by $d_j' = d_j - 10 \ge 0$): $\sum_{s=0}^{\lfloor S/10 \rfloor} (-1)^s \binom{r}{s} \binom{S - 10s + r - 1}{r - 1}$. Check $r = 2, S = 11$: $\binom{12}{1} - \binom{2}{1}\binom{2}{1} = 12 - 4 = 8$ (`29, 38, 47, 56, 65, 74, 83, 92`).
 2. **Tuples with threshold multiplicities (ordered tuples in $[m]^L$):** Suppose a ticket is an ordered tuple in $[5]^6$ whose payout is the largest number appearing at least $3$ times (or $0$ if no number appears $\ge 3$ times):

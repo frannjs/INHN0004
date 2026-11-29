@@ -43,8 +43,10 @@ test('all configured weeks and sheets occur once, in order, with valid chapter a
       expect(p.sourceYear).toBe(edition);
       if (auditChecks.sourceSheetPath) {
         const sheetPath = auditChecks.sourceSheetPath(p.sheet, edition);
-        const rootDir = sheetPath.split('/').slice(0, 2).join('/');
-        if (existsSync(rootDir)) expect(existsSync(sheetPath)).toBe(true);
+        if (sheetPath) {
+          const rootDir = sheetPath.split('/').slice(0, 2).join('/');
+          if (existsSync(rootDir)) expect(existsSync(sheetPath)).toBe(true);
+        }
       }
     }
     if (review.length > 0) {
