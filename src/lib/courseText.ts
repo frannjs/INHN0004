@@ -3,7 +3,8 @@ export type TextBlock =
   | { kind: 'heading'; text: string; level: 2 | 3 | 4 }
   | { kind: 'list'; ordered: boolean; items: string[] }
   | { kind: 'table'; rows: string[][] }
-  | { kind: 'practice'; title: string; prompt: TextBlock[]; answer: TextBlock[] }
+  | { kind: 'practice'; title: string; prompt: TextBlock[]; hint?: TextBlock[]; answer: TextBlock[] }
+  | { kind: 'outline'; title: string; body: TextBlock[] }
   | { kind: 'manim'; file: string; title: string; caption: TextBlock[] }
   | { kind: 'lab'; name: string };
 
@@ -11,7 +12,13 @@ const bullet = /^(?:([-*+])|(\d+)[.)])\s+(.+)$/;
 const heading = /^(#{2,4})\s+(.+)$/;
 
 export function splitCourseInline(text: string) {
-  return text.split(/(\x60[^\x60]+\x60|(?<!\\)\$(?:\\.|[^$\\])+\$|\*\*(?:\$(?:\\.|[^$\\])+\$|[^*])+\*\*|(?<!\*)\*[^*]+\*(?!\*))/g);
+  return text.split(/(\x60[^\x60]+\x60|(?<!\\)\$(?:\\.|[^$\\])+\$|\*\*(?:\$(?:\\.|[^$\\])+\$|[^*])+\*\*|(?<!\*)\*[^*]+\*(?!\*)|\[[^\]]+\]\(\?page=[a-zA-Z0-9_-]+(?:#[a-zA-Z0-9_-]+)?\))/g);
+}
+
+export function parseCourseLink(token: string): { label: string; page: string; section?: string; href: string } | null {
+  const match = token.match(/^\[([^\]]+)\]\((\?page=([a-zA-Z0-9_-]+)(?:#([a-zA-Z0-9_-]+))?)\)$/);
+  if (!match) return null;
+  return { label: match[1], href: match[2], page: match[3], section: match[4] };
 }
 
 export function splitTableRow(line: string) {
@@ -58,9 +65,19 @@ export function parseCourseText(source: string): TextBlock[] {
       if (cursor === lines.length) throw new Error(`Unclosed ${directive} block`);
       cursor++;
       if (directive === 'practice') {
-        const [prompt, answer] = rawContent.split(/^\s*:::\s+answer\s*$/m);
+        const [promptAndHint, answer] = rawContent.split(/^\s*:::\s+answer\s*$/m);
         if (!answer?.trim()) throw new Error(`Missing answer for ${argument}`);
-        blocks.push({ kind: 'practice', title: argument, prompt: parseCourseText(prompt), answer: parseCourseText(answer) });
+        const [prompt, hint] = promptAndHint.split(/^\s*:::\s+hint\s*$/m);
+        blocks.push({
+          kind: 'practice',
+          title: argument,
+          prompt: parseCourseText(prompt),
+          ...(hint?.trim() ? { hint: parseCourseText(hint) } : {}),
+          answer: parseCourseText(answer),
+        });
+      } else if (directive === 'outline') {
+        if (!argument || !rawContent) throw new Error(`Invalid outline block ${argument}`);
+        blocks.push({ kind: 'outline', title: argument, body: parseCourseText(rawContent) });
       } else if (directive === 'manim') {
         const [file, title] = argument.split('|').map((item) => item.trim());
         if (!/^[\w-]+\.mp4$/.test(file) || !title) throw new Error(`Invalid Manim figure ${argument}`);
@@ -114,6 +131,14 @@ export function chapterSections(source: string) {
   return Array.from(source.matchAll(/^## ([A-Za-z0-9]+)\.([A-Za-z0-9]+)\s+([^\n\r]+)$/gm), ([, chapter, section, title]) => ({
     id: `sec-${chapter.toLowerCase()}-${section.toLowerCase()}`,
     num: `${chapter}.${section}`,
+    title: title.trim(),
+  }));
+}
+
+export function weeklySections(source: string, week: number) {
+  return Array.from(source.matchAll(/^## (\d+)\.\s+([^\n\r]+)$/gm), ([, num, title]) => ({
+    id: `w${week}-${num}`,
+    num: `${num}.`,
     title: title.trim(),
   }));
 }

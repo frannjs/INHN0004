@@ -104,7 +104,7 @@ Four permutations generate the entire group:
 - $\tau=(7\,8)$ and $\gamma=(7\,8\,9\,10\,11)$ (generate all $5!$ permutations on the first $K_5$),
 - $\beta=(7\,12)(8\,13)(9\,14)(10\,15)(11\,16)$ (swaps the two $K_5$ components vertex for vertex).
 
-Why do we need no extra generators for $\{12,\ldots,16\}$? Conjugating $\tau$ and $\gamma$ by $\beta$ produces $\beta\circ\tau\circ\beta=(12\,13)$ and $\beta\circ\gamma\circ\beta=(12\,13\,14\,15\,16)$, which already generate all $5!$ permutations on the second $K_5$!
+No extra generators are needed for $\{12,\ldots,16\}$: conjugating $\tau$ and $\gamma$ by $\beta$ produces $\beta\circ\tau\circ\beta=(12\,13)$ and $\beta\circ\gamma\circ\beta=(12\,13\,14\,15\,16)$, which already generate all $5!$ permutations on the second $K_5$.
 :::
 
 ::: practice Two Havel–Hakimi realizations and the converse tree degree test
@@ -112,7 +112,7 @@ Why do we need no extra generators for $\{12,\ldots,16\}$? Conjugating $\tau$ an
 2. Prove by induction on $n\ge2$ that every sorted sequence $(d_1,\ldots,d_n)$ of positive integers with $d_1=d_2=1$ and $\sum_{i=1}^n d_i=2n-2$ is the degree sequence of a tree.
 ::: answer
 **1.** Label $(v_1,\ldots,v_8)$ with $(0,1,1,1,1,2,2,2)$. Removing $v_8$ (deg $2$) and decrementing $v_6,v_7$ leaves $(0,1,1,1,1,1,1)$ on $v_1,\ldots,v_7$, which pairs into three disjoint edges plus isolated $v_1$.
-- **Realization 1 (connected component of size $7$ plus $v_1$):** Pair $(v_6,v_5),(v_7,v_4),(v_2,v_3)$, then restore $v_8$ adjacent to $v_6,v_7$. Components have sizes $1,2,5$ ($P_5\oplus P_2\oplus P_1$).
+- **Realization 1 (acyclic forest $P_5\oplus P_2\oplus P_1$):** Pair $(v_6,v_5),(v_7,v_4),(v_2,v_3)$, then restore $v_8$ adjacent to $v_6,v_7$. Components have sizes $1,2,5$ ($P_5\oplus P_2\oplus P_1$).
 - **Realization 2 (cycle plus edges):** Pair $(v_6,v_7),(v_2,v_3),(v_4,v_5)$, then restore $v_8$ adjacent to $v_6,v_7$. Now $\{v_6,v_7,v_8\}$ forms $C_3$, giving $C_3\oplus P_2\oplus P_2\oplus P_1$. Since Realization 2 has a triangle and Realization 1 is acyclic, they are non-isomorphic.
 
 **2.** **I.B. ($n=2$):** $(1,1)$ is realized by $P_2$. **I.S.:** Fix $n\ge2$ and assume every valid $(n)$-term list is tree-realizable. Take $(d_1,\ldots,d_{n+1})$ with $d_1=d_2=1$ and $\sum_{i=1}^{n+1}d_i=2n$. Necessarily $d_{n+1}\ge2$ (if all $d_i=1$, the sum $n+1<2n$ for $n\ge2$). Delete leaf $d_1=1$ and decrement $d_{n+1}$ to $d_{n+1}-1\ge1$. The remaining $n$ positive entries sum to $2n-2$. Because their average is $<2$, at least two entries equal $1$, so after sorting the reduced list satisfies the induction assumption and realizes a tree $T'$. Attaching a new leaf of degree $1$ to the vertex of degree $d_{n+1}-1$ preserves connectedness and acyclicity while restoring degrees $(d_1,\ldots,d_{n+1})$.

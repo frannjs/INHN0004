@@ -24,14 +24,22 @@ async function importTsDataModule(path) {
   return import(`data:text/javascript;base64,${Buffer.from(transpiled).toString('base64')}`);
 }
 
-const { parseCourseText, splitCourseInline } = await importTsDataModule('src/lib/courseText.ts');
+const { parseCourseText, parseCourseLink, splitCourseInline, chapterSections, weeklySections } = await importTsDataModule('src/lib/courseText.ts');
+
+const internalLinks = [];
 
 function checkInline(text, path) {
   splitCourseInline(text).forEach((token, index) => {
     if (index % 2 === 0) {
       if (/(?<!\\)\$/.test(token)) failures.push(`${path}: unclosed inline math in ${text}`);
     } else if (token.startsWith('$')) check(token.slice(1, -1), path);
-    else if (token.startsWith('*')) {
+    else if (token.startsWith('[')) {
+      const link = parseCourseLink(token);
+      if (link) {
+        internalLinks.push({ ...link, from: path });
+        checkInline(link.label, path);
+      }
+    } else if (token.startsWith('*')) {
       const width = token.startsWith('**') ? 2 : 1;
       checkInline(token.slice(width, -width), path);
     }
@@ -53,7 +61,12 @@ function checkBlocks(blocks, path) {
       case 'practice':
         checkInline(block.title, path);
         checkBlocks(block.prompt, path);
+        if (block.hint) checkBlocks(block.hint, path);
         checkBlocks(block.answer, path);
+        break;
+      case 'outline':
+        checkInline(block.title, path);
+        checkBlocks(block.body, path);
         break;
       case 'manim': checkBlocks(block.caption, path); break;
     }
@@ -87,6 +100,11 @@ const syllabusSource = ts.createSourceFile(
   ts.ScriptKind.TS,
 );
 const syllabusPartIds = [];
+const validPageSections = new Map([
+  ['overview', new Set()],
+  ['symbols', new Set()],
+  ['exams', new Set()],
+]);
 function visitSyllabus(node) {
   if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
     if (node.name.text === 'BOOK_PARTS' && ts.isArrayLiteralExpression(node.initializer)) {
@@ -104,20 +122,29 @@ function visitSyllabus(node) {
       return;
     }
     if (node.name.text === 'chapterPlan' && ts.isArrayLiteralExpression(node.initializer)) {
-      const checkObjectFields = (obj) => {
+      const checkObjectFields = (obj, chapterSectionsSet) => {
+        let chapterId;
         for (const prop of obj.properties) {
           if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name)) continue;
-          if (['title', 'summary'].includes(prop.name.text) && ts.isStringLiteralLike(prop.initializer)) {
+          if (prop.name.text === 'id' && ts.isStringLiteralLike(prop.initializer)) {
+            chapterId = prop.initializer.text;
+            if (!chapterSectionsSet && !validPageSections.has(chapterId)) {
+              validPageSections.set(chapterId, new Set());
+            } else if (chapterSectionsSet) {
+              chapterSectionsSet.add(chapterId);
+            }
+          } else if (['title', 'summary'].includes(prop.name.text) && ts.isStringLiteralLike(prop.initializer)) {
             checkInline(prop.initializer.text, syllabusPath);
           } else if (prop.name.text === 'sections' && ts.isArrayLiteralExpression(prop.initializer)) {
+            const set = chapterId ? validPageSections.get(chapterId) : chapterSectionsSet;
             for (const sec of prop.initializer.elements) {
-              if (ts.isObjectLiteralExpression(sec)) checkObjectFields(sec);
+              if (ts.isObjectLiteralExpression(sec)) checkObjectFields(sec, set);
             }
           }
         }
       };
       for (const element of node.initializer.elements) {
-        if (ts.isObjectLiteralExpression(element)) checkObjectFields(element);
+        if (ts.isObjectLiteralExpression(element)) checkObjectFields(element, null);
       }
       return;
     }
@@ -125,6 +152,73 @@ function visitSyllabus(node) {
   ts.forEachChild(node, visitSyllabus);
 }
 visitSyllabus(syllabusSource);
+
+if (existsSync('src/chapters/content')) {
+  for (const file of readdirSync('src/chapters/content').filter((name) => name.endsWith('.md'))) {
+    const id = file.replace(/\.md$/, '');
+    const sections = validPageSections.get(id) ?? new Set();
+    for (const sec of chapterSections(readFileSync(`src/chapters/content/${file}`, 'utf8'))) {
+      sections.add(sec.id);
+    }
+    validPageSections.set(id, sections);
+  }
+}
+
+if (existsSync('src/chapters/weeks')) {
+  for (const file of readdirSync('src/chapters/weeks').filter((name) => name.endsWith('.md'))) {
+    const id = file.replace(/\.md$/, '');
+    const weekMatch = id.match(/^week(\d+)$/);
+    const sections = validPageSections.get(id) ?? new Set();
+    if (weekMatch) {
+      for (const sec of weeklySections(readFileSync(`src/chapters/weeks/${file}`, 'utf8'), Number(weekMatch[1]))) {
+        sections.add(sec.id);
+      }
+    }
+    validPageSections.set(id, sections);
+  }
+}
+
+if (existsSync('src/data/weeklyReaders.ts')) {
+  const weeklyPath = 'src/data/weeklyReaders.ts';
+  const weeklySource = ts.createSourceFile(weeklyPath, readFileSync(weeklyPath, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  function visitWeekly(node) {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === 'weeklyReaderPlan' && node.initializer && ts.isArrayLiteralExpression(node.initializer)) {
+      for (const element of node.initializer.elements) {
+        if (!ts.isObjectLiteralExpression(element)) continue;
+        for (const prop of element.properties) {
+          if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name)) continue;
+          if (['title', 'summary'].includes(prop.name.text) && ts.isStringLiteralLike(prop.initializer)) {
+            checkInline(prop.initializer.text, weeklyPath);
+          } else if (prop.name.text === 'referenceLinks' && ts.isArrayLiteralExpression(prop.initializer)) {
+            for (const linkObj of prop.initializer.elements) {
+              if (!ts.isObjectLiteralExpression(linkObj)) continue;
+              let page; let section; let label = '';
+              for (const lp of linkObj.properties) {
+                if (!ts.isPropertyAssignment(lp) || !ts.isIdentifier(lp.name) || !ts.isStringLiteralLike(lp.initializer)) continue;
+                if (lp.name.text === 'page') page = lp.initializer.text;
+                if (lp.name.text === 'section') section = lp.initializer.text;
+                if (lp.name.text === 'label') label = lp.initializer.text;
+              }
+              if (page) internalLinks.push({ page, section, label, from: weeklyPath });
+            }
+          }
+        }
+      }
+      return;
+    }
+    ts.forEachChild(node, visitWeekly);
+  }
+  visitWeekly(weeklySource);
+}
+
+for (const link of internalLinks) {
+  const sections = validPageSections.get(link.page);
+  if (!sections) {
+    failures.push(`${link.from}: broken internal link target page "${link.page}" (${link.label})`);
+  } else if (link.section && !sections.has(link.section)) {
+    failures.push(`${link.from}: broken internal link target section "${link.page}#${link.section}" (${link.label})`);
+  }
+}
 
 for (const file of readdirSync('src', { recursive: true }).filter((name) => name.endsWith('.tsx'))) {
   const path = `src/${file}`;

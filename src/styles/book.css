@@ -1949,6 +1949,172 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 }
 .syllabus-chapter-summary { color: var(--ink-secondary); font: 14.5px/1.5 var(--font-sans); }
 
+/* Weekly Lecture Readers & Hammack Proof Outlines */
+.toc-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin: 4px 0 18px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+.toc-mode-tab {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font: 500 12.5px var(--font-sans);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+.toc-mode-tab:hover { color: var(--ink); }
+.toc-mode-tab.active {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.toc-mode-tab:focus-visible { outline: 2px solid var(--m-blue); outline-offset: -2px; }
+
+.weekly-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+.weekly-card { gap: 6px; }
+.weekly-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.weekly-card-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.weekly-card-homework {
+  color: var(--ink-muted);
+  font: 12px/1.5 var(--font-mono);
+}
+
+.week-eyebrow-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+.week-eyebrow-row .chapter-number { margin-bottom: 0; }
+.week-provisional-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font: 500 11.5px/1.3 var(--font-sans);
+  white-space: nowrap;
+  background: rgba(244, 211, 94, 0.12);
+  color: var(--m-yellow);
+}
+.week-ref-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--ink-secondary);
+  font: 500 12px/1.35 var(--font-sans);
+  text-decoration: none;
+  transition: background 140ms ease, color 140ms ease;
+}
+.week-ref-link:hover {
+  background: var(--surface-hover);
+  color: var(--m-blue);
+}
+.week-ref-link:focus-visible,
+.course-inline-link:focus-visible {
+  outline: 2px solid var(--m-blue);
+  outline-offset: 2px;
+}
+
+.chapter-weekly-bridge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: -8px 0 26px;
+  color: var(--ink-muted);
+  font: 13px/1.5 var(--font-sans);
+}
+
+.course-inline-link {
+  color: var(--m-blue);
+  text-decoration: underline;
+  text-decoration-color: rgba(88, 196, 221, 0.4);
+  text-underline-offset: 3px;
+}
+.course-inline-link:hover {
+  text-decoration-color: var(--m-blue);
+}
+
+.course-outline {
+  margin: 24px 0;
+  padding: 16px 20px;
+  border-left: 2px solid var(--m-blue);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--surface);
+}
+.course-outline-title {
+  margin-bottom: 10px;
+  color: var(--m-blue);
+  font: 600 12.5px/1.4 var(--font-sans);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.course-outline > :last-child { margin-bottom: 0; }
+
+.course-practice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.course-hint {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-left: 2px solid var(--m-yellow);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: rgba(244, 211, 94, 0.05);
+}
+.course-hint > :last-child { margin-bottom: 0; }
+
+.week-handoff {
+  margin-top: 56px;
+  padding: 24px 26px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border-left: 3px solid var(--m-green);
+}
+.week-handoff-label {
+  margin-bottom: 10px;
+  color: var(--m-green);
+  font: 600 12.5px/1.4 var(--font-sans);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.week-handoff .weekly-practice {
+  margin: 20px 0 0;
+  padding-left: 14px;
+}
+
+@media (max-width: 600px) {
+  .week-brief, .week-handoff { padding: 16px; }
+}
+
 @media (max-width: 365px) {
   .github-star-btn { display: none; }
 }

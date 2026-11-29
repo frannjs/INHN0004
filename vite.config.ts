@@ -70,6 +70,7 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('/node_modules/') && id.includes('/katex/')) return 'math';
           if (id.includes('/src/chapters/content/') && id.endsWith('.md?raw')) return 'lessons';
+          if (id.includes('/src/chapters/weeks/') && id.endsWith('.md?raw')) return 'weekly-readers';
           if (id.includes('/src/chapters/practice/') && id.endsWith('.md?raw')) return 'worked-practice';
         },
       },

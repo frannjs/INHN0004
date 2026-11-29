@@ -134,14 +134,14 @@ For the system, multiply the first congruence by $6$, since $5\cdot6\equiv_{29}1
 - Modulo $319=11\cdot 29$, $\varphi(319)=10\cdot 28=280$. Choosing $3d\equiv_{280}1$ ensures $x^{3d}\equiv_{319}x$ for all $x\in\mathbb Z_{319}^*$. Since $280=93\cdot 3+1$, $(-93)\cdot 3+1\cdot 280=1$, giving $d=(-93)\bmod 280=187$.
 
 **3. Isomorphism classification.**
-- (i) All three have order $8$, but $\lambda(\mathbb Z_{24}^*)=2$ whereas $\mathbb Z_{15}^*\cong\mathbb Z_4\times\mathbb Z_2$ and $\mathbb Z_{16}^*=\langle 3\rangle\cdot\langle 7\rangle\cong\mathbb Z_4\times\mathbb Z_2$ both have exponent $4$. Thus $\mathbb Z_{15}^*\cong\mathbb Z_{16}^*\not\cong\mathbb Z_{24}^*$, with explicit isomorphism $h(2^i\cdot_{15}11^j)=3^i\cdot_{16}7^j$ ($i\in\mathbb Z_4,j\in\mathbb Z_2$).
+- (i) All three have order $8$, but $\lambda_{\mathbb Z_{24}^*}=2$ whereas $\mathbb Z_{15}^*\cong\mathbb Z_4\times\mathbb Z_2$ and $\mathbb Z_{16}^*=\langle 3\rangle\cdot\langle 7\rangle\cong\mathbb Z_4\times\mathbb Z_2$ both have exponent $4$. Thus $\mathbb Z_{15}^*\cong\mathbb Z_{16}^*\not\cong\mathbb Z_{24}^*$, with explicit isomorphism $h(2^i\cdot_{15}11^j)=3^i\cdot_{16}7^j$ ($i\in\mathbb Z_4,j\in\mathbb Z_2$).
 - (ii) Since $3623\in\mathbb P$ is an odd prime and $7246=2\cdot 3623$, Gauss's primitive-root theorem makes both $\mathbb Z_{3623}^*$ and $\mathbb Z_{7246}^*$ **cyclic** of order $\varphi(3623)=\varphi(7246)=3622$, matching additive $(\mathbb Z_{3622},+_{3622},0)$: thus $\mathbb Z_{3623}^*\cong\mathbb Z_{7246}^*\cong\mathbb Z_{3622}$. Meanwhile $|\mathbb Z_{3622}^*|=\varphi(2\cdot 1811)=1810$ and $|\mathbb Z_{3623}|=3623$, so those two orders match nothing else.
 :::
 
 ::: practice Read inverses and non-abelian products from a 12-node Cayley graph
 Let $(G,\odot,1)$ on $[12]$ have right-multiplication Cayley graph $\Gamma(G,\{2,7\})$ whose red $2$-edges form the two directed $6$-cycles $(1\to2\to3\to4\to5\to6\to1)$ and $(7\to8\to9\to10\to11\to12\to7)$, and whose blue $7$-edges form the three directed $4$-cycles $(1\to7\to4\to10\to1)$, $(2\to12\to5\to9\to2)$, and $(3\to11\to6\to8\to3)$. Find $6^{-1}$, compute $6\odot 8$ and $8\odot 6$, and decide whether $G$ is abelian or cyclic.
 ::: answer
-Remember that an edge $u\xrightarrow{g}v$ means $v=u\odot g$:
+Each edge $u\xrightarrow{g}v$ encodes $v=u\odot g$:
 - **Inverse of $6$:** The red $2$-edge $6\to 1$ says $6\odot 2=1$. Starting at $1$ and taking one red $2$-step lands at $2$, so $6^{-1}=2$ (and $6=2^{-1}$).
 - **Generator word for $8$:** From $1$, one blue $7$-step reaches $7$, and one red $2$-step reaches $8$, so $8=7\odot 2$.
 - **Compute $6\odot 8$:** Start at $6$ and follow $8$'s word $(7,\text{ then }2)$: the blue $7$-arrow leaves $6\to 8$, and the red $2$-arrow leaves $8\to 9$. Hence $6\odot 8=9$.
@@ -164,13 +164,13 @@ x\equiv_{6930}49(-539)+27(540)=-11831=-2\cdot 6930+2029\equiv_{6930}2029,
 $$
 giving solution set $2029+6930\mathbb Z$.
 
-**2. Square roots of $1$ in $\mathbb Z_{6930}^*$.** By CRT on unit groups, $\mathbb Z_{6930}^*\cong\mathbb Z_{10}^*\times\mathbb Z_9^*\times\mathbb Z_7^*\times\mathbb Z_{11}^*$. All four factors are cyclic of even orders $4,6,6,10$ (since $10=2\cdot 5,9=3^2,7,11$), so $u^2=1$ has **exactly two** solutions $\pm1$ in each factor! That gives $2^4=16$ square roots, reconstructed by plugging every $(s,t,u,v)\in\{\pm1\}^4$ into
+**2. Square roots of $1$ in $\mathbb Z_{6930}^*$.** By CRT on unit groups, $\mathbb Z_{6930}^*\cong\mathbb Z_{10}^*\times\mathbb Z_9^*\times\mathbb Z_7^*\times\mathbb Z_{11}^*$. All four factors are cyclic of even orders $4,6,6,10$ (since $10=2\cdot 5,9=3^2,7,11$), so $u^2=1$ has exactly two solutions $\pm1$ in each factor. That gives $2^4=16$ square roots, reconstructed by plugging every $(s,t,u,v)\in\{\pm1\}^4$ into
 $$
 h^{-1}(s,t,u,v)=\bigl(-539((-9s+10t)\bmod 90)+540((22u-21v)\bmod 77)\bigr)\bmod 6930,
 $$
 yielding $\{1,881,1079,1189,1891,2771,2969,3079,3851,3961,4159,5039,5741,5851,6049,6929\}$.
 
-**3. Composite-modulus power when a base is NOT coprime to $N$.** Notice $34=2\cdot 17$ is **not** a unit modulo $391=17\cdot 23$, so Euler's theorem modulo $391$ does not apply to $34^{222}$! Instead split modulo $17$ and modulo $23$ via CRT:
+**3. Composite-modulus power when a base is not coprime to $N$.** Since $34=2\cdot 17$ is not a unit modulo $391=17\cdot 23$, Euler's theorem modulo $391$ does not apply to $34^{222}$. Split modulo $17$ and modulo $23$ via CRT:
 - **Modulo $17$:** $34\equiv_{17}0\implies 34^{222}\equiv_{17}0$. For $25\equiv_{17}8$, Fermat gives period $16$; $178=11\cdot 16+2$, so $25^{178}\equiv_{17}8^2=64\equiv_{17}13$. Sum $\equiv_{17}13$.
 - **Modulo $23$:** $34\equiv_{23}11$ and $25\equiv_{23}2$. Fermat gives period $22$: $222=10\cdot 22+2$ and $178=8\cdot 22+2$, so $11^2+2^2=125=5\cdot 23+10\equiv_{23}10$.
 - **Reconstruct modulo $391$:** From $4\cdot 17+(-3)\cdot 23=68-69=-1$, we have $(-4)\cdot 17+3\cdot 23=1$. Thus $x\equiv_{391}13(69)+10(-68)=897-680=217$.

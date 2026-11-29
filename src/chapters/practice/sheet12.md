@@ -61,12 +61,12 @@ p q r s  (((p ∧ (¬q ∧ s)) ∨ ((p ∧ ¬q) ∧ ¬s)) ∨ (r ∧ (¬p ∨ q)
 1 1 1 1       0  0  0     0     0 0   0 *    1    1  0  1
 ```
 
-| pq and rs | 00 | 01 | 11 | 10 |
+| pq and rs | 00 | 10 | 11 | 01 |
 | --- | --- | --- | --- | --- |
-| 00 | 0 | 0 | 1 | 1 |
-| 01 | 0 | 0 | 1 | 1 |
-| 11 | 0 | 0 | 1 | 1 |
+| 00 | 0 | 1 | 1 | 0 |
 | 10 | 1 | 1 | 1 | 1 |
+| 11 | 0 | 1 | 1 | 0 |
+| 01 | 0 | 1 | 1 | 0 |
 
 **Formula 2.** When $a=0$ all conditionals with antecedent $a$ are true. When $a=1$, the inner argument says that if $p$ implies $q$ and $q$ implies $r$, then $p$ implies $r$. Both cases make the root true.
 
@@ -110,12 +110,12 @@ a p q r  (((a → (p → q)) ∧ (a → (q → r))) → (a → (p → r)))
 1 1 1 1       1    1     1    1    1      1    1    1
 ```
 
-| ap and qr | 00 | 01 | 11 | 10 |
+| ap and qr | 00 | 10 | 11 | 01 |
 | --- | --- | --- | --- | --- |
 | 00 | 1 | 1 | 1 | 1 |
-| 01 | 1 | 1 | 1 | 1 |
-| 11 | 1 | 1 | 1 | 1 |
 | 10 | 1 | 1 | 1 | 1 |
+| 11 | 1 | 1 | 1 | 1 |
+| 01 | 1 | 1 | 1 | 1 |
 
 **Formula 3.** When $a=1$ and $p=1$, the two inner premises would require both $q$ and $\neg q$. So if the entire antecedent is true, either $a=0$ or $p=0$. Both make the consequent true.
 
@@ -151,7 +151,7 @@ a p q  (((a → (p → q)) ∧ (a → (p → ¬q))) → (a → ¬p))
 1 1 1       1    1     0    0    0 0     1    * *
 ```
 
-| a and pq | 00 | 01 | 11 | 10 |
+| a and pq | 00 | 10 | 11 | 01 |
 | --- | --- | --- | --- | --- |
 | 0 | 1 | 1 | 1 | 1 |
 | 1 | 1 | 1 | 1 | 1 |
@@ -178,10 +178,10 @@ p q r  (p → (q → r))
 1 1 1     1    1
 ```
 
-| p and qr | 00 | 01 | 11 | 10 |
+| p and qr | 00 | 10 | 11 | 01 |
 | --- | --- | --- | --- | --- |
 | 0 | 1 | 1 | 1 | 1 |
-| 1 | 1 | 1 | 1 | 0 |
+| 1 | 1 | 0 | 1 | 1 |
 
 **Formula 5.** The conditional is true when $r=1$ or its antecedent $p\to q$ is false. This is the same truth condition as $(p\land\neg q)\lor r$.
 
@@ -205,10 +205,10 @@ p q r  ((p → q) → r)
 1 1 1      1    1
 ```
 
-| p and qr | 00 | 01 | 11 | 10 |
+| p and qr | 00 | 10 | 11 | 01 |
 | --- | --- | --- | --- | --- |
-| 0 | 0 | 1 | 1 | 0 |
-| 1 | 1 | 1 | 1 | 0 |
+| 0 | 0 | 0 | 1 | 1 |
+| 1 | 1 | 0 | 1 | 1 |
 
 **Formula 6.** The two operands both fail on precisely $(1,1,0)$. Exclusive-or of equal truth values is always $0$.
 
@@ -238,7 +238,7 @@ p q r  ((p → (q → r)) ⊕ ((p ∧ q) → r))
 1 1 1      1    1     0     1    1
 ```
 
-| p and qr | 00 | 01 | 11 | 10 |
+| p and qr | 00 | 10 | 11 | 01 |
 | --- | --- | --- | --- | --- |
 | 0 | 0 | 0 | 0 | 0 |
 | 1 | 0 | 0 | 0 | 0 |
@@ -300,29 +300,29 @@ There are two identical layers, one for each value of $e$, because its clause is
 
 **Formula 1.**
 
-| $(a,b,c)$ and $(d,f)$ | 00 | 01 | 11 | 10 |
+| $(a,b,c)$ and $(d,f)$ | 00 | 10 | 11 | 01 |
 | --- | --- | --- | --- | --- |
 | 000 | 0 | 0 | 0 | 0 |
-| 001 | 0 | 1 | 1 | 1 |
+| 100 | 0 | 0 | 1 | 0 |
+| 110 | 0 | 0 | 0 | 1 |
+| 010 | 0 | 0 | 0 | 1 |
 | 011 | 1 | 1 | 1 | 1 |
-| 010 | 0 | 1 | 0 | 0 |
-| 110 | 0 | 1 | 0 | 0 |
 | 111 | 0 | 1 | 0 | 1 |
 | 101 | 0 | 0 | 1 | 0 |
-| 100 | 0 | 0 | 1 | 0 |
+| 001 | 0 | 1 | 1 | 1 |
 
 **Formula 2.**
 
-| $(a,b,c)$ and $(d,f)$ | 00 | 01 | 11 | 10 |
+| $(a,b,c)$ and $(d,f)$ | 00 | 10 | 11 | 01 |
 | --- | --- | --- | --- | --- |
-| 000 | 0 | 0 | 1 | 1 |
-| 001 | 0 | 0 | 1 | 1 |
-| 011 | 0 | 0 | 1 | 0 |
-| 010 | 0 | 0 | 1 | 0 |
+| 000 | 0 | 1 | 1 | 0 |
+| 100 | 0 | 0 | 1 | 0 |
 | 110 | 0 | 1 | 0 | 1 |
+| 010 | 0 | 0 | 1 | 0 |
+| 011 | 0 | 0 | 1 | 0 |
 | 111 | 0 | 0 | 0 | 0 |
 | 101 | 0 | 0 | 1 | 0 |
-| 100 | 0 | 0 | 1 | 0 |
+| 001 | 0 | 1 | 1 | 0 |
 
 To verify a $0$, find just one false clause. At the all-zero assignment the first clause of $F$ is false, and $a\lor d$ is false for $G$. To verify a $1$, find a true literal in every clause. For instance $(a,b,c,d,f)=(0,1,1,1,1)$ satisfies $F$ because every clause with $\neg a$ is already true and the other clauses have one of $b,c,d,f$ available. In the other layer only $e$ changes, which leaves the values fixed.
 :::
@@ -350,7 +350,7 @@ Prove or give a counterexample:
 2. If $\models(F\to G)$ and $F$ is satisfiable, then $G$ is satisfiable.
 3. If $F\equiv G$ and $V_F\cap V_G=\varnothing$, then $F$ and $G$ are either both valid or both unsatisfiable.
 ::: answer
-**1. False.** Take $F=p$ and $G=(q\land\neg q)\equiv\bot$. Setting $\beta(p)=1$ satisfies $F$, and setting $\beta'(p)=0,\beta'(q)=0$ satisfies $p\to(q\land\neg q)$, yet $G$ is unsatisfiable. Different satisfying assignments need not overlap!
+**1. False.** Take $F=p$ and $G=(q\land\neg q)\equiv\bot$. Setting $\beta(p)=1$ satisfies $F$, and setting $\beta'(p)=0,\beta'(q)=0$ satisfies $p\to(q\land\neg q)$, yet $G$ is unsatisfiable. Different satisfying assignments need not agree.
 
 **2. True.** Pick a fitting assignment $\beta$ with $\llbracket F\rrbracket(\beta)=1$ and extend it arbitrarily to variables in $V_G\setminus V_F$. Because $F\to G$ is valid, $\llbracket F\to G\rrbracket(\beta)=1$; with antecedent $1$, the conditional forces $\llbracket G\rrbracket(\beta)=1$.
 

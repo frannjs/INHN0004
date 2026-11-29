@@ -10,16 +10,19 @@ import {
   formatTocChapterLabel,
   type ChapterMeta,
 } from './data/syllabus';
-import { CourseInline } from './components/chapter/CourseText';
+import { getActiveWeeklyReaders } from './data/weeklyReaders';
+import { CourseInline, CourseNavigateContext } from './components/chapter/CourseText';
 import { ChapterReadingPoints } from './components/PracticeCheckpoint';
 import { ReaderNotes, type NotesView } from './components/notes/ReaderNotes';
 import { PublishedChapter } from './chapters/PublishedChapter';
+import { WeeklyReaderPage } from './chapters/WeeklyReaderPage';
 import {
   captureReadingPosition,
   createReadingPositionWriter,
   loadReadingPosition,
   restoreReadingPosition,
   type ReadingPosition,
+  type TrackedReadingPage,
 } from './lib/readingPosition';
 import {
   CourseOverviewPage,
@@ -36,6 +39,7 @@ import {
 } from './lib/githubStars';
 
 type AccessState = 'checking' | UserAccessRole;
+type DrawerTab = 'weeks' | 'chapters';
 
 type Destination = { page: string; section?: string; position?: ReadingPosition };
 const startPage = 'overview';
@@ -53,7 +57,7 @@ function isDashboardPathname(pathname: string) {
   return clean === '/dashboard' || clean === '/dasboard';
 }
 
-function readDestination(): Destination | null {
+function readDestination(weeklyReaders: ReturnType<typeof getActiveWeeklyReaders>): Destination | null {
   const url = new URL(window.location.href);
   if (isDashboardPathname(url.pathname)) return { page: 'dashboard' };
   const section = url.hash.slice(1);
@@ -62,6 +66,15 @@ function readDestination(): Destination | null {
   if (page === 'overview') return { page };
   if (page === 'symbols' && isSymbolDictionaryEnabled()) return { page };
   if (page === 'exams' && isExamArchiveEnabled()) return { page };
+  const week = page
+    ? weeklyReaders.find((entry) => entry.id === page)
+    : weeklyReaders.find((entry) => entry.sections.some((item) => item.id === section));
+  if (week) {
+    return {
+      page: week.id,
+      section: week.sections.some((item) => item.id === section) ? section : undefined,
+    };
+  }
   const chapter = page
     ? CHAPTERS.find((entry) => entry.id === page)
     : CHAPTERS.find((entry) => entry.sections.some((item) => item.id === section));
@@ -72,18 +85,29 @@ function readDestination(): Destination | null {
   };
 }
 
-function savedDestination(position?: ReadingPosition | null): Destination | null {
-  const chapter = CHAPTERS.find(({ id }) => id === position?.page_key);
-  if (!chapter || !position) return null;
+function savedDestination(
+  position: ReadingPosition | null | undefined,
+  weeklyReaders: ReturnType<typeof getActiveWeeklyReaders>,
+): Destination | null {
+  if (!position) return null;
+  const week = weeklyReaders.find(({ id }) => id === position.page_key);
+  if (week) return { page: week.id, position };
+  const chapter = CHAPTERS.find(({ id }) => id === position.page_key);
+  if (!chapter) return null;
   return { page: chapter.id, position };
 }
 
-function historyDestination(userId?: string): Destination | null {
-  const requested = readDestination();
+function historyDestination(
+  weeklyReaders: ReturnType<typeof getActiveWeeklyReaders>,
+  userId?: string,
+): Destination | null {
+  const requested = readDestination(weeklyReaders);
   const entry = window.history.state?.readerPosition;
   if (!requested || !userId || !entry) return requested;
   if (entry.userId !== userId) return null;
-  return entry.position?.page_key === requested.page ? savedDestination(entry.position) ?? requested : requested;
+  return entry.position?.page_key === requested.page
+    ? savedDestination(entry.position, weeklyReaders) ?? requested
+    : requested;
 }
 
 function readingUrl(page: string, section?: string) {
@@ -118,7 +142,11 @@ export const App: React.FC<{
   userId,
   userEmail,
 }) => {
-  const [destination, setDestination] = useState<Destination>(() => historyDestination(userId) ?? { page: startPage });
+  const weeklyReaders = useMemo(() => getActiveWeeklyReaders(CHAPTERS), []);
+  const hasWeeklyReaders = weeklyReaders.length > 0;
+  const [destination, setDestination] = useState<Destination>(
+    () => historyDestination(weeklyReaders, userId) ?? { page: startPage },
+  );
   const [accessState, setAccessState] = useState<AccessState>(() => (userId ? 'checking' : 'base'));
   const [starCount, setStarCount] = useState<number>(() => readCachedGitHubStarCount()?.count ?? 0);
   const symbolDictionaryEnabled = isSymbolDictionaryEnabled();
@@ -129,13 +157,18 @@ export const App: React.FC<{
     || (destination.page === 'symbols' && !symbolDictionaryEnabled)
     || (destination.page === 'dashboard' && !isAdmin);
   const route = blocked ? startPage : destination.page;
+  const weekIndex = weeklyReaders.findIndex((week) => week.id === route);
+  const activeWeek = weeklyReaders[weekIndex];
+  const nextWeek = activeWeek ? weeklyReaders[weekIndex + 1] : undefined;
   const chapterIndex = CHAPTERS.findIndex((chapter) => chapter.id === route);
   const activeChapter = CHAPTERS[chapterIndex];
   const CustomChapter = activeChapter ? CUSTOM_CHAPTERS[activeChapter.id] : undefined;
   const nextChapter = activeChapter ? CHAPTERS[chapterIndex + 1] : undefined;
+  const activeTrackedPage: TrackedReadingPage | undefined = activeWeek ?? activeChapter;
   const writer = useMemo(() => userId ? createReadingPositionWriter(userId) : null, [userId]);
   const [resume, setResume] = useState<Destination | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>(() => (hasWeeklyReaders ? 'weeks' : 'chapters'));
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState(false);
   const [notesView, setNotesView] = useState<NotesView>(null);
@@ -237,7 +270,7 @@ export const App: React.FC<{
   useEffect(() => {
     if (route !== startPage || !userId || blocked) return;
     if (lastReadPosition.current) {
-      setResume(savedDestination(lastReadPosition.current));
+      setResume(savedDestination(lastReadPosition.current, weeklyReaders));
       return;
     }
     const controller = new AbortController();
@@ -245,17 +278,17 @@ export const App: React.FC<{
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(2500)]);
       const position = await loadReadingPosition(userId, signal).catch(() => null);
       if (controller.signal.aborted) return;
-      setResume(savedDestination(position));
+      setResume(savedDestination(position, weeklyReaders));
     };
     void load();
     return () => controller.abort();
-  }, [blocked, route, userId]);
+  }, [blocked, route, userId, weeklyReaders]);
 
   useEffect(() => {
     const previous = window.history.scrollRestoration;
     window.history.scrollRestoration = 'manual';
     const restore = () => {
-      setDestination(historyDestination(userId) ?? { page: startPage });
+      setDestination(historyDestination(weeklyReaders, userId) ?? { page: startPage });
       setDrawerOpen(false);
     };
     window.addEventListener('popstate', restore);
@@ -265,24 +298,28 @@ export const App: React.FC<{
       window.removeEventListener('hashchange', restore);
       window.history.scrollRestoration = previous;
     };
-  }, [userId]);
+  }, [userId, weeklyReaders]);
 
   useEffect(() => {
-    if (drawerOpen) closeChapters.current?.focus({ preventScroll: true });
-  }, [drawerOpen]);
+    if (drawerOpen) {
+      if (activeChapter && hasWeeklyReaders) setDrawerTab('chapters');
+      else if (activeWeek && hasWeeklyReaders) setDrawerTab('weeks');
+      closeChapters.current?.focus({ preventScroll: true });
+    }
+  }, [activeChapter, activeWeek, drawerOpen, hasWeeklyReaders]);
 
   useLayoutEffect(() => {
-    if (destination.position && activeChapter) restoreReadingPosition(activeChapter, destination.position);
+    if (destination.position && activeTrackedPage) restoreReadingPosition(activeTrackedPage, destination.position);
     else if (destination.section) document.getElementById(destination.section)?.scrollIntoView({ behavior: 'instant', block: 'start' });
     else window.scrollTo({ top: 0, behavior: 'instant' });
     if (focusReadingStart.current) {
       focusReadingStart.current = false;
       articleContainer.current?.focus({ preventScroll: true });
     }
-    if (!activeChapter || !writer) return;
+    if (!activeTrackedPage || !writer) return;
 
     let lastScroll = window.scrollY;
-    let lastPosition = captureReadingPosition(activeChapter);
+    let lastPosition = captureReadingPosition(activeTrackedPage);
     let timer: number | undefined;
     const remember = () => {
       lastReadPosition.current = lastPosition;
@@ -292,14 +329,14 @@ export const App: React.FC<{
     };
     // Retain this exact history entry for refresh and Back/Forward.
     remember();
-    if (!destination.position && readDestination()?.page === activeChapter.id) writer.record(lastPosition);
+    if (!destination.position && readDestination(weeklyReaders)?.page === activeTrackedPage.id) writer.record(lastPosition);
 
     const capture = () => {
       window.clearTimeout(timer);
       timer = undefined;
       if (window.scrollY === lastScroll) return;
       lastScroll = window.scrollY;
-      const position = captureReadingPosition(activeChapter);
+      const position = captureReadingPosition(activeTrackedPage);
       if (position.section_id === lastPosition.section_id && position.section_progress === lastPosition.section_progress) return;
       lastPosition = position;
       remember();
@@ -315,7 +352,7 @@ export const App: React.FC<{
       window.clearTimeout(timer);
       capturePosition.current = null;
     };
-  }, [activeChapter, destination, userId, writer]);
+  }, [activeTrackedPage, destination, userId, weeklyReaders, writer]);
 
   useEffect(() => {
     if (!writer) return;
@@ -372,7 +409,7 @@ export const App: React.FC<{
             aria-controls="chapter-contents"
             onClick={() => { setDrawerOpen(true); setNotesView(null); }}
           >
-            Chapters
+            {hasWeeklyReaders ? 'Weeks' : 'Chapters'}
           </button>
           {symbolDictionaryEnabled && (
             <button
@@ -499,28 +536,88 @@ export const App: React.FC<{
           )}
         </div>
 
-        {BOOK_PARTS.map((p) => {
-          const list = CHAPTERS.filter((c) => c.part === p.part);
-          if (!list.length) return null;
-          return (
-            <div key={p.part} className="toc-group">
-              <div className="toc-part-label">{p.title}</div>
-              {renderTocChapterList(list)}
-            </div>
-          );
-        })}
-        {ungroupedChapters.length > 0 && (
-          <div className="toc-group">
-            <div className="toc-part-label">Chapters</div>
-            {renderTocChapterList(ungroupedChapters)}
+        {hasWeeklyReaders && (
+          <div className="toc-mode-tabs" role="tablist" aria-label="Reading view">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={drawerTab === 'weeks'}
+              className={`toc-mode-tab ${drawerTab === 'weeks' ? 'active' : ''}`}
+              onClick={() => setDrawerTab('weeks')}
+            >
+              Weekly Readers
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={drawerTab === 'chapters'}
+              className={`toc-mode-tab ${drawerTab === 'chapters' ? 'active' : ''}`}
+              onClick={() => setDrawerTab('chapters')}
+            >
+              Full Chapters
+            </button>
           </div>
+        )}
+
+        {hasWeeklyReaders && drawerTab === 'weeks' ? (
+          <div className="toc-group">
+            <div className="toc-part-label">Weekly Readers</div>
+            {weeklyReaders.map((wk) => {
+              const isActive = route === wk.id;
+              return (
+                <React.Fragment key={wk.id}>
+                  <button
+                    type="button"
+                    className={`toc-item ${isActive ? 'active' : ''}`}
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => navigate(wk.id)}
+                  >
+                    <span>
+                      <strong>W{wk.week}</strong> · {wk.title}
+                    </span>
+                    {wk.provisional && <span className="toc-tag">25/26</span>}
+                  </button>
+                  {isActive && wk.sections.map((section) => (
+                    <div className="chapter-reading-unit compact" key={section.id}>
+                      <button
+                        type="button"
+                        className="chapter-reading-point"
+                        onClick={() => navigate(wk.id, section.id)}
+                      >
+                        {section.num} {section.title}
+                      </button>
+                    </div>
+                  ))}
+                </React.Fragment>
+              );
+            })}
+          </div>
+        ) : (
+          <>
+            {BOOK_PARTS.map((p) => {
+              const list = CHAPTERS.filter((c) => c.part === p.part);
+              if (!list.length) return null;
+              return (
+                <div key={p.part} className="toc-group">
+                  <div className="toc-part-label">{p.title}</div>
+                  {renderTocChapterList(list)}
+                </div>
+              );
+            })}
+            {ungroupedChapters.length > 0 && (
+              <div className="toc-group">
+                <div className="toc-part-label">Chapters</div>
+                {renderTocChapterList(ungroupedChapters)}
+              </div>
+            )}
+          </>
         )}
       </aside>
 
-      {/* Quiet Right-Margin Section Dots when reading an active chapter */}
-      {activeChapter && route && (
-        <nav className="floating-outline" aria-label="Chapter Sections">
-          {activeChapter.sections.map((s) => (
+      {/* Quiet Right-Margin Section Dots when reading an active week or chapter */}
+      {activeTrackedPage && route && activeTrackedPage.sections.length > 0 && (
+        <nav className="floating-outline" aria-label={activeWeek ? 'Weekly Sections' : 'Chapter Sections'}>
+          {activeTrackedPage.sections.map((s) => (
             <a key={s.id} href={`?page=${route}#${s.id}`} className="outline-link"
               onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -536,41 +633,60 @@ export const App: React.FC<{
         </nav>
       )}
 
-      <main className="book-main" ref={articleContainer} tabIndex={-1}>
-        {route === 'overview' && <CourseOverviewPage onSelectChapter={navigate} resumeReading={resume && userId ? {
-          href: readingUrl(resume.page, resumeSection).href,
-          onClick: (event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            focusReadingStart.current = event.detail === 0;
-            navigate(resume.page, resumeSection, resume.position);
-          },
-        } : undefined} />}
-        {route === 'symbols' && symbolDictionaryEnabled && <SymbolDictionaryPage />}
-        {route === 'exams' && hasExamAccess && <ExamPracticePage userId={userId} />}
-        {route === 'dashboard' && isAdmin && <AdminDashboardPage userEmail={userEmail} />}
-        {activeChapter && (
-          CustomChapter
-            ? <CustomChapter key={activeChapter.id} />
-            : <PublishedChapter key={activeChapter.id} chapter={activeChapter} />
-        )}
-        {nextChapter && (
-          <nav className="chapter-continuation" aria-label="Continue reading">
-            <a href={`?page=${nextChapter.id}`} rel="next" onClick={(event) => {
+      <CourseNavigateContext.Provider value={navigate}>
+        <main className="book-main" ref={articleContainer} tabIndex={-1}>
+          {route === 'overview' && <CourseOverviewPage onSelectChapter={navigate} resumeReading={resume && userId ? {
+            href: readingUrl(resume.page, resumeSection).href,
+            onClick: (event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
               event.preventDefault();
               focusReadingStart.current = event.detail === 0;
-              navigate(nextChapter.id);
-            }}>
-              <span>
-                <span className="chapter-continuation-label">Next chapter</span>
-                <span className="chapter-continuation-title">{nextChapter.title}</span>
-              </span>
-              <span aria-hidden="true">→</span>
-            </a>
-          </nav>
-        )}
-      </main>
+              navigate(resume.page, resumeSection, resume.position);
+            },
+          } : undefined} />}
+          {route === 'symbols' && symbolDictionaryEnabled && <SymbolDictionaryPage />}
+          {route === 'exams' && hasExamAccess && <ExamPracticePage userId={userId} />}
+          {route === 'dashboard' && isAdmin && <AdminDashboardPage userEmail={userEmail} />}
+          {activeWeek && <WeeklyReaderPage key={activeWeek.id} reader={activeWeek} />}
+          {activeChapter && (
+            CustomChapter
+              ? <CustomChapter key={activeChapter.id} />
+              : <PublishedChapter key={activeChapter.id} chapter={activeChapter} />
+          )}
+          {nextWeek && (
+            <nav className="chapter-continuation" aria-label="Continue reading">
+              <a href={`?page=${nextWeek.id}`} rel="next" onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                focusReadingStart.current = event.detail === 0;
+                navigate(nextWeek.id);
+              }}>
+                <span>
+                  <span className="chapter-continuation-label">Next week · Sheet {nextWeek.sheet}</span>
+                  <span className="chapter-continuation-title">{nextWeek.title}</span>
+                </span>
+                <span aria-hidden="true">→</span>
+              </a>
+            </nav>
+          )}
+          {nextChapter && (
+            <nav className="chapter-continuation" aria-label="Continue reading">
+              <a href={`?page=${nextChapter.id}`} rel="next" onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                focusReadingStart.current = event.detail === 0;
+                navigate(nextChapter.id);
+              }}>
+                <span>
+                  <span className="chapter-continuation-label">Next chapter</span>
+                  <span className="chapter-continuation-title">{nextChapter.title}</span>
+                </span>
+                <span aria-hidden="true">→</span>
+              </a>
+            </nav>
+          )}
+        </main>
+      </CourseNavigateContext.Provider>
       {userId && !blocked && route !== 'dashboard' && <ReaderNotes key={userId} userId={userId} pageKey={route} articleContainer={articleContainer}
         triggerRef={notesTrigger} view={notesView} onViewChange={setNotesView} onNavigate={navigate} />}
     </div>

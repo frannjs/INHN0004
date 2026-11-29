@@ -71,9 +71,9 @@ Every node resolves on a single pivot ($C,C,B,B,A$ in order) to reach $\varnothi
 $$
 \{\{H_{a,a}\},\{H_{a,c}\},\{H_{b,b},R_{b,a}\},\{H_{c,a},\neg M_c\},\{\neg H_{a,a},H_{b,a}\},\{\neg H_{a,c},H_{b,c}\},\{\neg H_{a,a},\neg H_{c,a}\},\{\neg H_{b,a},\neg H_{b,b},\neg H_{b,c}\},\{\neg M_b,\neg R_{b,a}\},\{M_a,M_b,M_c\},\{\neg M_a,M_b,M_c\}\}
 $$
-by resolution, and explain why refuting this set (which includes $\{\neg M_a,M_b,M_c\}$, i.e. $M_a\to(M_b\lor M_c)$) proves Agatha is the **unique** murderer once $M_a$ is known to be satisfiable.
+by resolution, and explain why refuting this set (which includes $\{\neg M_a,M_b,M_c\}$, i.e. $\neg(M_a\land\neg M_b\land\neg M_c)$) proves Agatha is the **unique** murderer once the premise set is known to be satisfiable.
 ::: answer
-**1. River crossing as Horn resolution.** Keep all binary move clauses $\{\neg S_{s,w,g,c},S_{t,w',g',c'}\}$ ($\{s,t\}=\{\ell,r\}$, at most one passenger changes bank with $m$) whose source $(s,w,g,c)$ satisfies $(w=g\Rightarrow m=g)\land(g=c\Rightarrow m=g)$. Resolving positive units forward from $\{S_{\ell,\ell,\ell,\ell}\}$ yields the $7$-trip plan:
+**1. River crossing as Horn resolution.** Keep all binary move clauses $\{\neg S_{m,w,g,c},S_{m',w',g',c'}\}$ ($\{m,m'\}=\{\ell,r\}$, at most one passenger changes bank with the man) whose source $(m,w,g,c)$ satisfies $(w=g\Rightarrow m=g)\land(g=c\Rightarrow m=g)$. Resolving positive units forward from $\{S_{\ell,\ell,\ell,\ell}\}$ yields the $7$-trip plan:
 1. $\{S_{r,\ell,r,\ell}\}$ (man takes goat $\ell\to r$),
 2. $\{S_{\ell,\ell,r,\ell}\}$ (man returns alone $r\to\ell$),
 3. $\{S_{r,r,r,\ell}\}$ (man takes wolf $\ell\to r$),
@@ -89,5 +89,5 @@ by resolution, and explain why refuting this set (which includes $\{\neg M_a,M_b
 4. Resolve $\{H_{a,a}\}$ with $\{\neg H_{a,a},\neg H_{c,a}\}\to\{\neg H_{c,a}\}$, then with $\{H_{c,a},\neg M_c\}\to\{\neg M_c\}$.
 5. Resolve $\{M_a,M_b,M_c\}$ with $\{\neg M_a,M_b,M_c\}$ on $M_a\to\{M_b,M_c\}$, then resolve with $\{\neg M_b\}$ and $\{\neg M_c\}$ to get $\varnothing$.
 
-Why this proves uniqueness: adding $\neg M_a\lor M_b\lor M_c$ (or directly $\neg M_b$ and $\neg M_c$ derived from the premises!) makes the premises plus "someone other than Agatha is a murderer" ($M_b\lor M_c$) unsatisfiable, forcing $M_b=M_c=0$ and $M_a=1$ in every model.
+Why this proves uniqueness: the clause $\{\neg M_a,M_b,M_c\}$ is the CNF of $\neg(M_a\land\neg M_b\land\neg M_c)$, i.e., "it is not the case that Agatha is the sole murderer." Refuting the premises together with $\{\neg M_a,M_b,M_c\}$ proves that every model of the premises satisfies $M_a\land\neg M_b\land\neg M_c$ (so once the premises are satisfiable, Agatha is the unique murderer).
 :::

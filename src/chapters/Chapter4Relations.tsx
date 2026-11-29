@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { Tex } from '../components/math/Tex';
 import { QuickCheck, RecognitionCue, GradedExercise } from '../components/chapter/ChapterPedagogy';
+import { CourseNavigateContext } from '../components/chapter/CourseText';
+import { getWeeklyReadersForChapter } from '../data/weeklyReaders';
 import { RelationGraphMatrixLab } from '../components/visuals/RelationGraphMatrixLab';
 import { RelationalProductBridge } from '../components/visuals/RelationalProductBridge';
 import { TokenWalkAndClosureExplorer } from '../components/visuals/TokenWalkAndClosureExplorer';
@@ -9,6 +11,8 @@ import { PracticeCheckpoint } from '../components/PracticeCheckpoint';
 import { ManimPlayer } from '../components/math/ManimPlayer';
 
 export const Chapter4Relations: React.FC = () => {
+  const navigate = useContext(CourseNavigateContext);
+  const weeklyLinks = getWeeklyReadersForChapter('ch04');
   return (
     <article className="chapter-article">
       <div className="chapter-running-head">
@@ -16,8 +20,28 @@ export const Chapter4Relations: React.FC = () => {
         <span>Chapter 4 · Binary Relations, Composition, and Closures</span>
       </div>
 
-      <div className="chapter-number">Chapter 4</div>
+      <div className="chapter-number">Chapter 4 · Full Reference</div>
       <h1 className="chapter-title">Binary Relations, Composition, and Closures</h1>
+
+      {weeklyLinks.length > 0 && (
+        <div className="chapter-weekly-bridge">
+          <span>Weekly reader:</span>
+          {weeklyLinks.map((week) => (
+            <a
+              key={week.id}
+              href={`?page=${week.id}`}
+              className="week-ref-link"
+              onClick={(event) => {
+                if (!navigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                navigate(week.id);
+              }}
+            >
+              {week.number}
+            </a>
+          ))}
+        </div>
+      )}
 
       <p className="chapter-lead">
         Suppose an arrow goes from <Tex math="a" /> to <Tex math="b" />. We can record that same
@@ -144,6 +168,10 @@ export const Chapter4Relations: React.FC = () => {
           <span className="section-num">4.1</span>
           <span>k-ary Relations, Joins, and Projections</span>
         </h2>
+
+        <p className="practice-sequence-note">
+          Covered in Week 2 for <Tex math="k" />-ary database tables, joins, and projections. For binary relations, products, and closures, start at Section 4.2 or Week 3.
+        </p>
 
         <p>
           Look at a row of a table with three columns: ID, last name, first name. The Cartesian
@@ -680,7 +708,7 @@ export const Chapter4Relations: React.FC = () => {
             <li>
               <strong>Does NOT distribute over <Tex math="\cap" />:</strong> Monotonicity gives{' '}
               <Tex math="R(S_1 \cap S_2) \subseteq (R S_1) \cap (R S_2)" />, but equality fails in
-              general! Why? <Tex math="(a,c) \in R(S_1 \cap S_2)" /> requires <em>one</em> witness{' '}
+              general: <Tex math="(a,c) \in R(S_1 \cap S_2)" /> requires <em>one</em> witness{' '}
               <Tex math="b" /> working for both <Tex math="S_1" /> and <Tex math="S_2" />, whereas{' '}
               <Tex math="(R S_1) \cap (R S_2)" /> allows two different witnesses{' '}
               <Tex math="b_1 \neq b_2" />. Concrete counterexample:{' '}
@@ -1079,7 +1107,7 @@ export const Chapter4Relations: React.FC = () => {
                 <th>Property</th>
                 <th>Element-wise quantifier</th>
                 <th>Relational algebra</th>
-                <th>Matrix M_R characterization</th>
+                <th>Matrix <Tex math="M_R" /> characterization</th>
               </tr>
             </thead>
             <tbody>
@@ -1135,7 +1163,7 @@ export const Chapter4Relations: React.FC = () => {
 
         <div className="math-block trap">
           <div className="math-block-header">
-            <span className="math-block-label">Boundary Cases &amp; Non-Opposites to Keep Sharp</span>
+            <span className="math-block-label">Boundary Cases &amp; Non-Opposites</span>
           </div>
           <ul>
             <li>
@@ -1147,7 +1175,7 @@ export const Chapter4Relations: React.FC = () => {
               <strong>Symmetric and antisymmetric at the same time:</strong> If{' '}
               <Tex math="R^\top = R" /> and <Tex math="R \cap R^\top \subseteq \mathrm{Id}_A" />,
               then <Tex math="R = R \cap R^\top \subseteq \mathrm{Id}_A" />. Every subset of{' '}
-              <Tex math="\mathrm{Id}_A" /> is <em>both</em> symmetric and antisymmetric!
+              <Tex math="\mathrm{Id}_A" /> is <em>both</em> symmetric and antisymmetric.
             </li>
             <li>
               <strong>Transitivity on <Tex math="2" />-cycles:</strong> In{' '}
@@ -1255,7 +1283,7 @@ export const Chapter4Relations: React.FC = () => {
             <strong>Intersection vs. union:</strong> Intersecting two relations{' '}
             <Tex math="R \cap S" /> preserves all six properties—so the intersection of two
             equivalence relations (or two partial orders) is again one, and intersecting an
-            equivalence relation with a partial order yields a partial order! Union{' '}
+            equivalence relation with a partial order yields a partial order. Union{' '}
             <Tex math="R \cup S" /> preserves reflexivity and symmetry, but in general destroys both
             transitivity and antisymmetry.
           </li>
@@ -1272,6 +1300,18 @@ export const Chapter4Relations: React.FC = () => {
                 <Tex math="R^* \cap (R^*)^\top = R^* \cap (R^\top)^*" /> is an equivalence relation
                 contained in <Tex math="R^*" />; two nodes lie in the same class iff each can reach
                 the other, giving the <strong>strongly connected components (SCCs)</strong>.
+              </li>
+              <li>
+                <strong>When is <Tex math="R^*" /> a partial order or an equivalence relation?</strong>{' '}
+                Because <Tex math="R^*" /> is always reflexive and transitive, it is a{' '}
+                <strong>partial order</strong> iff it is antisymmetric—equivalently,{' '}
+                <Tex math="R^* \cap (R^*)^\top = \mathrm{Id}_A" /> (no directed cycle of length{' '}
+                <Tex math="\ge 2" />; self-loops are harmless). It is an{' '}
+                <strong>equivalence relation</strong> iff it is symmetric—equivalently, every edge{' '}
+                <Tex math="(a,b) \in R" /> has a return path <Tex math="(b,a) \in R^*" />. On any
+                finite graph, closure growth stops early as soon as{' '}
+                <Tex math="R^{k+1} \subseteq R^{\le k}" />, guaranteeing{' '}
+                <Tex math="R^{\le k} = R^*" /> without computing further powers.
               </li>
             </ul>
           </li>
@@ -1303,6 +1343,10 @@ export const Chapter4Relations: React.FC = () => {
           <span className="section-num">4.6</span>
           <span>Reachability Invariants (MU System) and Exercises</span>
         </h2>
+
+        <p className="practice-sequence-note">
+          Optional extension &amp; reachability-invariant reference.
+        </p>
 
         <p>
           Suppose the vertices are words in <Tex math="\Sigma^*" />. If a search through{' '}
@@ -1536,9 +1580,9 @@ export const Chapter4Relations: React.FC = () => {
           ]}
           hint={
             <>
-              Watch out for option 3: remember <Tex math="S_n^0 = \mathrm{Id}_{\mathbb{N}_0}" /> is
+              In option 3, <Tex math="S_n^0 = \mathrm{Id}_{\mathbb{N}_0}" /> is
               already inside <Tex math="S_n^{\le n-1}" />, so an <Tex math="n" />-cycle stabilizes{' '}
-              <Tex math="S_n^*" /> at <Tex math="n - 1" />, not <Tex math="n" />! It takes{' '}
+              <Tex math="S_n^*" /> at <Tex math="n - 1" />, not <Tex math="n" />. It takes{' '}
               <Tex math="n + 1" /> distinct vertices along an acyclic path.
             </>
           }

@@ -10,6 +10,7 @@ import {
   type ChapterMeta,
 } from '../data/syllabus';
 import { PRACTICE_CHECKPOINTS } from '../data/practiceCheckpoints';
+import { getActiveWeeklyReaders } from '../data/weeklyReaders';
 import { Tex } from '../components/math/Tex';
 import { CourseInline } from '../components/chapter/CourseText';
 import { EXAM_FILES, EXAM_ZIP, getAllExamAssetFiles, getExamGroups } from '../data/pastExams';
@@ -50,6 +51,7 @@ function SyllabusChapterList({
 
 export const CourseOverviewPage: React.FC<OverviewProps> = ({ onSelectChapter, resumeReading }) => {
   const { preface } = COURSE_CONFIG;
+  const weeklyReaders = getActiveWeeklyReaders(CHAPTERS);
   const knownParts = new Set(BOOK_PARTS.map((entry) => entry.part));
   const ungroupedChapters = BOOK_PARTS.length > 0
     ? CHAPTERS.filter((chapter) => !chapter.part || !knownParts.has(chapter.part))
@@ -86,6 +88,38 @@ export const CourseOverviewPage: React.FC<OverviewProps> = ({ onSelectChapter, r
             <p key={index}><CourseInline text={paragraph} /></p>
           ))}
         </div>
+      )}
+
+      {weeklyReaders.length > 0 && (
+        <section className="section-block" style={{ marginTop: 44 }}>
+          <h2 className="section-heading">
+            <span>Weekly Lecture Readers</span>
+          </h2>
+          <p className="practice-sequence-note">
+            Read one weekly chapter before opening its exercise sheet. Weeks marked provisional follow the 2025/26 sheet until the current sheet is published.
+          </p>
+          <div className="weekly-list">
+            {weeklyReaders.map((wk) => (
+              <button
+                key={wk.id}
+                type="button"
+                className="syllabus-chapter weekly-card"
+                onClick={() => onSelectChapter(wk.id)}
+              >
+                <span className="weekly-card-top">
+                  <span className="syllabus-chapter-title">
+                    <span className="syllabus-chapter-number">{wk.number}</span>{' '}
+                    {wk.title}
+                  </span>
+                  <span className="weekly-card-meta">
+                    {wk.provisional && <span className="week-provisional-tag">Provisional · 2025/26</span>}
+                  </span>
+                </span>
+                <span className="syllabus-chapter-summary"><CourseInline text={wk.summary} /></span>
+              </button>
+            ))}
+          </div>
+        </section>
       )}
 
       <section className="section-block" style={{ marginTop: 44 }}>

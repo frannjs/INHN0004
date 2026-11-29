@@ -114,7 +114,7 @@ Result: $(r\lor s\lor t\lor\neg x)\land(\neg r\lor s\lor x)\land(s\lor\neg t\lor
 - **Canonical CNF** (from the five $0$-rows): $(A\lor\neg B\lor C)\land(A\lor\neg B\lor\neg C)\land(\neg A\lor B\lor\neg C)\land(\neg A\lor\neg B\lor C)\land(\neg A\lor\neg B\lor\neg C)$.
 - **KV-minimal DNF** (two $2$-cell $1$-blocks): $(\neg A\land\neg B)\lor(\neg B\land\neg C)$.
 - **KV-minimal CNF** (the $4$-cell $0$-block $B=1$ plus the $2$-cell $0$-block $A=C=1$): $\neg B\land(\neg A\lor\neg C)$.
-- **Tseytin CNF $G$:** With internal labels $T_\varepsilon\leftrightarrow\neg T_0$, $T_0\leftrightarrow(T_{00}\land T_{01})$, $T_{00}\leftrightarrow(T_{000}\to B)$, $T_{000}\leftrightarrow\neg A$, $T_{01}\leftrightarrow(T_{010}\to B)$, $T_{010}\leftrightarrow(A\land T_{0101})$, $T_{0101}\leftrightarrow\neg C$, and unit $\{T_\varepsilon\}$. To witness $F\not\equiv G$, start from the model $(A,B,C)=(0,0,0)$ of $F$ and set $T_\varepsilon=0$: $\llbracket F\rrbracket=1$ (since $F$ ignores $T_\varepsilon$) while $\llbracket G\rrbracket=0$.
+- **Tseytin CNF $G$:** With internal labels $T_\varepsilon\leftrightarrow\neg T_0$, $T_0\leftrightarrow(T_{00}\land T_{01})$, $T_{00}\leftrightarrow(T_{000}\to B)$, $T_{000}\leftrightarrow\neg A$, $T_{01}\leftrightarrow(T_{010}\to B)$, $T_{010}\leftrightarrow(A\land T_{0101})$, $T_{0101}\leftrightarrow\neg C$, and unit $\{T_\varepsilon\}$. To witness $F\not\equiv G$, pick the fitting $G$-assignment extending $(A,B,C)=(0,0,0)$ with $T_\varepsilon=0$ and any values (e.g. $0$) for $T_0,T_{00},T_{000},T_{01},T_{010},T_{0101}$: $\llbracket F\rrbracket=1$ (since $F$ reads only $A,B,C$) while $\llbracket G\rrbracket=0$ (its unit clause $\{T_\varepsilon\}$ fails).
 :::
 
 ::: practice 13.4 · Full five-variable DPLL search graph with backtracking
@@ -131,13 +131,13 @@ Initially there are no unit clauses and every variable $p,q,s,w,x$ occurs with b
   - **(1) $\to$ (2), OLR $[\top/x]$:** $\{\{\neg q\},\{\neg s\},\{q,s,\neg w\},\{w\}\}$.
   - **(2) $\to$ (3), OLR $[\bot/q]$** ($q<s<w$ among units $\{\neg q\},\{\neg s\},\{w\}$): $\{\{\neg s\},\{s,\neg w\},\{w\}\}$.
   - **(3) $\to$ (4), OLR $[\bot/s]$:** $\{\{\neg w\},\{w\}\}$.
-  - **(4) $\to$ (5), OLR $[\top/w]$** (positive literal of $w$ chosen first): $\{\varnothing\}$ — conflict, backtrack to (0)!
+  - **(4) $\to$ (5), OLR $[\top/w]$** (positive literal of $w$ chosen first): $\{\varnothing\}$ — conflict, backtrack to (0).
 - **Edge (0) $\to$ (6), Case $[\bot/p]$:** $\{\{\neg w,x\},\{\neg w,\neg x\},\{q,s,\neg w,\neg x\},\{w,x\},\{w,\neg x\}\}$.
-  - **(6) $\to$ (7), PLR $[\top/q]$** (no units; $q$ and $s$ are both pure positive, $q<s$): $\{\{\neg w,x\},\{\neg w,\neg x\},\{w,x\},\{w,\neg x\}\}$ ($s$ vanished with the clause!).
+  - **(6) $\to$ (7), PLR $[\top/q]$** (no units; $q$ and $s$ are both pure positive, $q<s$): $\{\{\neg w,x\},\{\neg w,\neg x\},\{w,x\},\{w,\neg x\}\}$ ($s$ disappears with the clause).
   - **(7) $\to$ (8), Case $[\top/w]$** ($w,x$ occur in both signs, $w<x$): $\{\{x\},\{\neg x\}\}$.
-    - **(8) $\to$ (9), OLR $[\top/x]$:** $\{\varnothing\}$ — conflict, backtrack to (7)!
+    - **(8) $\to$ (9), OLR $[\top/x]$:** $\{\varnothing\}$ — conflict, backtrack to (7).
   - **(7) $\to$ (10), Case $[\bot/w]$:** $\{\{x\},\{\neg x\}\}$.
-    - **(10) $\to$ (11), OLR $[\top/x]$:** $\{\varnothing\}$ — conflict!
+    - **(10) $\to$ (11), OLR $[\top/x]$:** $\{\varnothing\}$ — conflict.
 
 Both branches fail, so $\mathcal K$ is **unsatisfiable**.
 :::
@@ -148,11 +148,11 @@ Let $\mathcal H=\{\{\neg A,B\},\{\neg B,C\},\{\neg C,A\},\{\neg A,\neg C\}\}$.
 2. Prove by induction on the number of variables $n\in\mathbb N_0$ that DPLL (with OLR and PLR) **never backtracks** on any Horn clause set when ties always select the **negative** literal first.
 ::: answer
 **1. Positive-first versus negative-first on $\mathcal H$.** Neither OLR nor PLR applies initially ($A,B,C$ all occur with both signs), so DPLL splits on $A$:
-- **Positive-first:** Case $[\top/A]\to\{\{B\},\{\neg B,C\},\{\neg C\}\}\xrightarrow{\text{OLR }[\top/B]}\{\{C\},\{\neg C\}\}\xrightarrow{\text{OLR }[\top/C]}\{\varnothing\}$ (backtracks!); then Case $[\bot/A]\to\{\{\neg B,C\},\{\neg C\}\}\xrightarrow{\text{PLR }[\bot/B]}\{\{\neg C\}\}\xrightarrow{\text{OLR }[\bot/C]}\varnothing$, yielding model $A=B=C=0$.
+- **Positive-first:** Case $[\top/A]\to\{\{B\},\{\neg B,C\},\{\neg C\}\}\xrightarrow{\text{OLR }[\top/B]}\{\{C\},\{\neg C\}\}\xrightarrow{\text{OLR }[\top/C]}\{\varnothing\}$ (backtracks); then Case $[\bot/A]\to\{\{\neg B,C\},\{\neg C\}\}\xrightarrow{\text{PLR }[\bot/B]}\{\{\neg C\}\}\xrightarrow{\text{OLR }[\bot/C]}\varnothing$, yielding model $A=B=C=0$.
 - **Negative-first:** Case $[\bot/A]$ runs immediately without backtracking: $\{\{\neg B,C\},\{\neg C\}\}\xrightarrow{\text{PLR }[\bot/B]}\{\{\neg C\}\}\xrightarrow{\text{OLR }[\bot/C]}\varnothing$.
 
 **2. Induction on the number of variables $n$.** Note first that removing clauses or literals from a Horn clause set never adds positive literals, so every simplified child remains Horn.
 - **I.B. ($n=0$).** A $0$-variable clause set is either $\varnothing$ or $\{\varnothing\}$, and DPLL terminates immediately without backtracking.
 - **I.S.** Fix $n\in\mathbb N_0$. **I.A.:** Negative-first DPLL never backtracks on Horn sets with at most $n$ variables. **I.C.:** The same holds for Horn sets $\mathcal K$ with $n+1$ variables.
-- **Proof of I.C.** If $\mathcal K=\varnothing$ or $\varnothing\in\mathcal K$, DPLL stops at once. If OLR or PLR applies, DPLL makes a single unbranched transition to a Horn set $\mathcal K'$ on at most $n$ variables, which does not backtrack by **I.A.** Otherwise neither OLR nor PLR applies. Because OLR is inapplicable, every clause in $\mathcal K$ has size at least $2$; because $\mathcal K$ is Horn (at most one positive literal per clause), **every clause contains at least one negative literal**. Setting all variables to $0$ therefore satisfies $\mathcal K$. When negative-first DPLL branches on the chosen variable $A$ with $[\bot/A]$ first, the resulting Horn set $\mathcal K'$ on at most $n$ variables is still satisfied by the all-$0$ assignment! Because DPLL is sound and complete, the $[\bot/A]$ call succeeds (and by **I.A.** does so without backtracking), so DPLL never visits the $[\top/A]$ branch.
+- **Proof of I.C.** If $\mathcal K=\varnothing$ or $\varnothing\in\mathcal K$, DPLL stops at once. If OLR or PLR applies, DPLL makes a single unbranched transition to a Horn set $\mathcal K'$ on at most $n$ variables, which does not backtrack by **I.A.** Otherwise neither OLR nor PLR applies. Because OLR is inapplicable, every clause in $\mathcal K$ has size at least $2$; because $\mathcal K$ is Horn (at most one positive literal per clause), every clause contains at least one negative literal. Setting all variables to $0$ therefore satisfies $\mathcal K$. When negative-first DPLL branches on the chosen variable $A$ with $[\bot/A]$ first, the resulting Horn set $\mathcal K'$ on at most $n$ variables is still satisfied by the all-$0$ assignment. Because DPLL is sound and complete, the $[\bot/A]$ call succeeds (and by **I.A.** does so without backtracking), so DPLL never visits the $[\top/A]$ branch.
 :::

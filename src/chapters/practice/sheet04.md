@@ -65,7 +65,7 @@ Prove the following for endorelations on $A\ne\emptyset$.
 :::
 
 ::: practice Compare congruences by testing divisibility
-For $m,n\in\{3,5,9,15\}$, decide whether $\equiv_m\subseteq\equiv_n$. Remember that $a\equiv_m b$ means $m\mid(a-b)$.
+For $m,n\in\{3,5,9,15\}$, decide whether $\equiv_m\subseteq\equiv_n$, where $a\equiv_m b$ means $m\mid(a-b)$.
 ::: answer
 What single difference would tell us whether the inclusion has a chance? Use $m$ itself. Choosing $a=m$ and $b=0$ puts the pair in $\equiv_m$. If the inclusion holds, the same pair has to pass the test for $\equiv_n$, so $n\mid m$. Now check that this condition is enough. If $n\mid m$, every multiple of $m$ is a multiple of $n$. For any $a\equiv_m b$, we therefore have $n\mid(a-b)$ and $a\equiv_n b$.
 

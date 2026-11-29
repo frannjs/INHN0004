@@ -57,20 +57,13 @@ export const COURSE_CONFIG: CourseConfig = {
   githubRepo: 'frannjs/INHN0004',
   preface: {
     runningHeadLeft: 'TUM Campus Heilbronn · Discrete Structures (INHN0004)',
-    runningHeadRight: 'Complete Interactive Textbook',
+    runningHeadRight: 'Interactive Textbook',
     eyebrow: 'Preface & Course Map',
-    lead: 'We start with a small question. What would it take to break a rule? One carefully chosen row of a truth table may be enough. By the end, we’ll be able to ask whether a whole set of rules can be satisfied together, and give a proof when the answer is no.',
+    lead: 'We start with a small question. What would it take to break a rule? One row of a truth table may be enough. By the end, we will be able to ask whether a whole set of rules can be satisfied together, and give a proof when the answer is no.',
     paragraphs: [
-      'Along the way, we’ll ask what fits into a set, where a chain of arrows can take us, and whether a calculation can be undone. When a definition gets dense, try it on one object first. A single ordered pair is enough to see what a relation records. Once we know how to read that pair, we have something to work with when the relation is too big to list.',
+      'Along the way, we ask what fits into a set, where a chain of arrows can take us, and whether a calculation can be undone. When a definition gets dense, test it on one object first. A single ordered pair shows what a relation records; once you can read that pair, you have something concrete to work with when the relation is too big to list.',
     ],
-    studyGuide: {
-      label: 'How to Study',
-      paragraphs: [
-        'Take one entry in a table and work out why it has that value. In a relation matrix, for instance, a 1 in row $a$ and column $b$ means there is an arrow from $a$ to $b$. Trace that arrow in the drawing before moving on to a whole row.',
-        'Before opening a worked answer, try the first move on paper. If you get stuck, read until you find a step you can continue from, then cover the rest again. In a proof, stop at the line where an assumption is used and see what would fail without it.',
-      ],
-    },
     practiceSequenceNote:
-      'The weekly practice markers show where to pause in the reading. Try the exercises there, then use the worked reasoning to check the step you were unsure of.',
+      'Full chapters for complete proofs, optional extensions, and reference lookup. Weekly markers show where each exercise sheet sits in the syllabus.',
   },
 };

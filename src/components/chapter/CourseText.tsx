@@ -1,28 +1,60 @@
-import React, { useState } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { COURSE_LABS } from '../../data/courseComponents';
-import { splitCourseInline, type TextBlock } from '../../lib/courseText';
+import { parseCourseLink, splitCourseInline, type TextBlock } from '../../lib/courseText';
 import { ManimPlayer } from '../math/ManimPlayer';
 import { Tex } from '../math/Tex';
 
+export type CourseNavigateFn = (page: string, section?: string) => void;
+export const CourseNavigateContext = createContext<CourseNavigateFn | null>(null);
+
 export function CourseInline({ text }: { text: string }) {
+  const navigate = useContext(CourseNavigateContext);
   return <>{splitCourseInline(text).map((token, index) => {
     if (index % 2 === 0) return token.replace(/\\\$/g, '$');
     if (token.startsWith('$')) return <Tex key={index} math={token.slice(1, -1)} />;
     if (token.startsWith('`')) return <code key={index}>{token.slice(1, -1)}</code>;
+    if (token.startsWith('[')) {
+      const link = parseCourseLink(token);
+      if (link) {
+        return (
+          <a
+            key={index}
+            href={link.href}
+            className="course-inline-link"
+            onClick={(event) => {
+              if (!navigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              navigate(link.page, link.section);
+            }}
+          >
+            <CourseInline text={link.label} />
+          </a>
+        );
+      }
+    }
     if (token.startsWith('**')) return <strong key={index}><CourseInline text={token.slice(2, -2)} /></strong>;
     return <em key={index}><CourseInline text={token.slice(1, -1)} /></em>;
   })}</>;
 }
 
 function PracticeProblem({ block }: { block: Extract<TextBlock, { kind: 'practice' }> }) {
+  const [showHint, setShowHint] = useState(false);
   const [showAnswer, setShowAnswer] = useState(false);
   return (
     <div className="course-practice">
       <h4><CourseInline text={block.title} /></h4>
       <CourseText blocks={block.prompt} />
-      <button className="ctrl-btn" type="button" aria-expanded={showAnswer} onClick={() => setShowAnswer((open) => !open)}>
-        {showAnswer ? 'Hide solution' : 'Show solution'}
-      </button>
+      <div className="course-practice-actions">
+        {block.hint && (
+          <button className="ctrl-btn" type="button" aria-expanded={showHint} onClick={() => setShowHint((open) => !open)}>
+            {showHint ? 'Hide first move' : 'Show first move'}
+          </button>
+        )}
+        <button className="ctrl-btn" type="button" aria-expanded={showAnswer} onClick={() => setShowAnswer((open) => !open)}>
+          {showAnswer ? 'Hide solution' : 'Show solution'}
+        </button>
+      </div>
+      {showHint && block.hint && <div className="course-hint"><CourseText blocks={block.hint} /></div>}
       {showAnswer && <div className="course-solution"><CourseText blocks={block.answer} /></div>}
     </div>
   );
@@ -33,6 +65,13 @@ export function CourseText({ blocks }: { blocks: TextBlock[] }) {
     switch (block.kind) {
       case 'paragraph': return <p key={index}><CourseInline text={block.text} /></p>;
       case 'quote': return <blockquote key={index} className="course-callout"><CourseInline text={block.text} /></blockquote>;
+      case 'outline':
+        return (
+          <div key={index} className="course-outline">
+            <div className="course-outline-title"><CourseInline text={block.title} /></div>
+            <CourseText blocks={block.body} />
+          </div>
+        );
       case 'math': return <Tex key={index} math={block.text} display />;
       case 'code': return <pre key={index} className="course-code"><code>{block.text}</code></pre>;
       case 'heading': {

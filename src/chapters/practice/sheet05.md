@@ -124,27 +124,26 @@ Over $\Sigma=\{a,b\}$ with $a<_{\mathrm{lex}}b$, map each word $w=w_1\cdots w_m\
 $$
 r(u)<r(w)+3^{-(k+1)}+3^{-(k+1)}=r(w)+2\cdot 3^{-(k+1)}\le r(v).
 $$
-Since $\le_{\mathrm{lex}}$ is a total order, $u<_{\mathrm{lex}}v\iff r(u)<r(v)$ follows. In base $2$ with $d(a)=0$ and $d(b)=1$, trailing $a$s contribute $0$, so $b<_{\mathrm{lex}}ba$ fails because $r(b)=1/2=r(ba)$.
+Since $\le_{\mathrm{lex}}$ is a total order, $u<_{\mathrm{lex}}v\iff r(u)<r(v)$ follows. In base $2$ with $d(a)=0$ and $d(b)=1$, trailing $a$s contribute $0$: the words still satisfy $b<_{\mathrm{lex}}ba$, but the numeric encoding gives $r(b)=1/2=r(ba)$ and fails to preserve strict order.
 
 **2. Hasse reduction.** On $\Sigma^*$, any cross-branch pair $uav<_{\mathrm{lex}}ubw$ has the strict intermediate word $uava$ ($uav<_{\mathrm{lex}}uava<_{\mathrm{lex}}ubw$), removing $(uav,ubw)$ from $H_{\le_{\mathrm{lex}}}$. Even $(u,ub)$ drops out because $u<_{\mathrm{lex}}ua<_{\mathrm{lex}}ub$ puts $(u,ub)\in R_s^2$. Only single-$a$ extensions survive: if $u<_{\mathrm{lex}}t<_{\mathrm{lex}}ua$ held, $t$ could not start with $ub$, so $u$ would be a proper prefix of $t$, forcing $|t|\ge|u|+1$ and $t\ge_{\mathrm{lex}}ua$. Thus $H_{\le_{\mathrm{lex}}}=\{(u,ua)\mid u\in\Sigma^*\}$, whose closure never reaches $b$ from $\varepsilon$, so $H_{\le_{\mathrm{lex}}}^*\ne{\le_{\mathrm{lex}}}$. On the finite set $\{a,b\}^{\le n}$, words of maximum length $n$ cannot be extended: $ua\,b^{n-|u|-1}$ has no longer extension, so $(ua\,b^{n-|u|-1},ub)$ survives as a cover and $H_R^*=R$.
 :::
 
-::: practice Jump 604 steps in lexicographic permutation order
-Let $\le_{\mathrm{lex}}$ order $\mathcal S_7$ in one-line notation, with minimum $\hat h=(1,2,3,4,5,6,7)$ and Hasse cover relation $H$. Compute $\hat h H^{604}$, the permutation $604$ lexicographic steps after $\hat h$.
+::: practice Jump 415 steps in lexicographic permutation order
+Let $\le_{\mathrm{lex}}$ order $\mathcal S_6$ in one-line notation, with minimum $\hat h=(1,2,3,4,5,6)$ and Hasse cover relation $H$. Compute $\hat h H^{415}$, the permutation $415$ lexicographic steps after $\hat h$.
 ::: answer
-Because $(\mathcal S_7,\le_{\mathrm{lex}})$ is a finite total order, $H$ moves one step along the sorted list of all $7!$ permutations, so $\hat h H^{604}$ is the permutation at $0$-based index $604$. Divide $604$ successively by $6!=720,5!=120,4!=24,3!=6,2!=2,1!=1$:
+Because $(\mathcal S_6,\le_{\mathrm{lex}})$ is a finite total order, $H$ moves one step along the sorted list of all $6!$ permutations, so $\hat h H^{415}$ is the permutation at $0$-based index $415$. Divide $415$ successively by $5!=120,4!=24,3!=6,2!=2,1!=1$:
 $$
-604=0\cdot 6!+5\cdot 5!+0\cdot 4!+0\cdot 3!+2\cdot 2!+0\cdot 1!+0\cdot 0!.
+415=3\cdot 5!+2\cdot 4!+1\cdot 3!+0\cdot 2!+1\cdot 1!+0\cdot 0!.
 $$
-Select from the sorted remaining pool $[1,2,3,4,5,6,7]$ using the quotients $(0,5,0,0,2,0,0)$ as $0$-based indices:
-- Index $0$ of $[1,2,3,4,5,6,7]\mapsto 1$ (pool $[2,3,4,5,6,7]$).
-- Index $5$ of $[2,3,4,5,6,7]\mapsto 7$ (pool $[2,3,4,5,6]$).
-- Index $0$ of $[2,3,4,5,6]\mapsto 2$ (pool $[3,4,5,6]$).
-- Index $0$ of $[3,4,5,6]\mapsto 3$ (pool $[4,5,6]$).
-- Index $2$ of $[4,5,6]\mapsto 6$ (pool $[4,5]$).
-- Index $0$ of $[4,5]\mapsto 4$, then $5$.
+Select from the sorted remaining pool $[1,2,3,4,5,6]$ using the quotients $(3,2,1,0,1,0)$ as $0$-based indices:
+- Index $3$ of $[1,2,3,4,5,6]\mapsto 4$ (pool $[1,2,3,5,6]$).
+- Index $2$ of $[1,2,3,5,6]\mapsto 3$ (pool $[1,2,5,6]$).
+- Index $1$ of $[1,2,5,6]\mapsto 2$ (pool $[1,5,6]$).
+- Index $0$ of $[1,5,6]\mapsto 1$ (pool $[5,6]$).
+- Index $1$ of $[5,6]\mapsto 6$, then $5$.
 
-Hence $\hat h H^{604}=\{(1,7,2,3,6,4,5)\}$ (or the permutation $(1,7,2,3,6,4,5)$).
+Hence $\hat h H^{415}=\{(4,3,2,1,6,5)\}$ (or the permutation $(4,3,2,1,6,5)$).
 :::
 
 ::: practice 5.5(b) · Reuse $f\circ g$ in longer permutation products

@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { COURSE_CONFIG } from '../../data/course';
 import { CHAPTERS } from '../../data/syllabus';
+import { WEEKLY_READERS } from '../../data/weeklyReaders';
 import { anchorFromRange, indexReadingText, rangeFromAnchor, type ReadingText, type TextAnchor } from '../../lib/noteAnchors';
 import { measureNoteBands, type NoteBand } from '../../lib/noteHighlight';
 import { placeNotePopover } from '../../lib/notePlacement';
@@ -59,7 +60,8 @@ function samePassage(left: TextAnchor, right: TextAnchor) {
 }
 
 function pageTitle(key: string) {
-  return CHAPTERS.find((item) => item.id === key)?.number
+  return WEEKLY_READERS.find((item) => item.id === key)?.number
+    ?? CHAPTERS.find((item) => item.id === key)?.number
     ?? ({
       overview: 'Syllabus',
       symbols: COURSE_CONFIG.symbolDictionary?.title ?? 'Symbol Dictionary',

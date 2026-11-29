@@ -8,10 +8,16 @@ import {
 import type { ChapterMeta } from '../data/syllabus';
 import { CourseText } from './chapter/CourseText';
 
-function WeeklyPractice({ checkpoint }: { checkpoint: PracticeCheckpointItem }) {
+export function WeeklyPractice({
+  checkpoint,
+  headingOverride,
+}: {
+  checkpoint: PracticeCheckpointItem;
+  headingOverride?: string;
+}) {
   const [open, setOpen] = useState(false);
   const examples = useMemo(() => getSheetSolutions(checkpoint.sheet), [checkpoint.sheet]);
-  const heading = formatCheckpointLabel(checkpoint);
+  const heading = headingOverride ?? formatCheckpointLabel(checkpoint);
   return (
     <div className="sheet-checkpoint weekly-practice">
       <div className="weekly-practice-heading">

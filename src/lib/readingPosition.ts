@@ -1,6 +1,8 @@
 import type { ChapterMeta } from '../data/syllabus';
 import { supabase } from './supabase';
 
+export type TrackedReadingPage = Pick<ChapterMeta, 'id' | 'sections'>;
+
 export interface ReadingPosition {
   page_key: string;
   section_id: string | null;
@@ -10,7 +12,7 @@ export interface ReadingPosition {
 const progressScale = 10000;
 const columns = 'page_key,section_id,section_progress';
 
-function sectionStops(chapter: ChapterMeta) {
+function sectionStops(chapter: TrackedReadingPage) {
   const stops: { id: string | null; top: number }[] = [{ id: null, top: 0 }];
   for (const section of chapter.sections) {
     const element = document.getElementById(section.id);
@@ -25,7 +27,7 @@ function endOfStop(stops: ReturnType<typeof sectionStops>, index: number) {
   return stops[index + 1]?.top ?? document.documentElement.scrollHeight - window.innerHeight;
 }
 
-export function captureReadingPosition(chapter: ChapterMeta): ReadingPosition {
+export function captureReadingPosition(chapter: TrackedReadingPage): ReadingPosition {
   const stops = sectionStops(chapter);
   const scroll = Math.max(0, window.scrollY);
   let index = stops.length - 1;
@@ -36,7 +38,7 @@ export function captureReadingPosition(chapter: ChapterMeta): ReadingPosition {
   return { page_key: chapter.id, section_id: stop.id, section_progress: Math.round(progress * progressScale) };
 }
 
-export function restoreReadingPosition(chapter: ChapterMeta, position: ReadingPosition) {
+export function restoreReadingPosition(chapter: TrackedReadingPage, position: ReadingPosition) {
   const stops = sectionStops(chapter);
   const index = stops.findIndex(({ id }) => id === position.section_id);
   const start = stops[index]?.top ?? 0;
