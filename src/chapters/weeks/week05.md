@@ -1,92 +1,162 @@
-Functions (injectivity, surjectivity, disjoint cycles, and permutation composition) and partial orders (Hasse diagrams, bounds, complete lattices, well-founded induction, ranking, lexicographic orders, and factorial-base indexing) share the same arrow-and-order machinery.
+Functions, partial orders, and permutations all build on binary relations: inspect incoming and outgoing arrows for mapping properties, strip transitive shortcuts to read Hasse diagrams and bounds, and follow arrows on finite self-maps to read disjoint cycles.
 
-## 1. Read a function from both ends
+## 1. Functions: domain, codomain, image, and mapping properties
 
-Suppose three students choose lockers from $\{p,q,r\}$: $1 \mapsto p$, $2 \mapsto p$, and $3 \mapsto q$. Because every student makes one choice ($|af| = 1$ for all $a$), this relation is a **function** $f : \{1,2,3\} \to \{p,q,r\}$ with **domain** $\{1,2,3\}$, **image** $\mathrm{im}(f) = \{p,q\}$, and declared **codomain** $\{p,q,r\}$. Keep unused codomain vertices such as $r$ visible in bipartite drawings.
+A relation $f \subseteq A \times B$ is a **function** (or **total function**), written $f : A \to B$, if every input $a \in A$ has exactly one outgoing arrow ($|af| = 1$). Write $f(a) = b$ for that unique output. A **partial function** requires only $|af| \le 1$.
 
-Inspect the receiving side one target at a time:
-- **Injective:** at most one input per output ($f(u) = f(v) \implies u = v$). Here $1 \ne 2$ collide at $p$, disproving injectivity.
-- **Surjective:** at least one input per element of the declared codomain ($\forall y \in B\;\exists x \in A : f(x) = y$). Here $r$ is unreached, disproving surjectivity.
-- **Bijective:** both injective and surjective.
+Every function $f : A \to B$ carries three sets: its **domain** $A$, its declared **codomain** $B$, and its **image** $\mathrm{im}(f) = \{f(a) \mid a \in A\} = Af \subseteq B$. A list of ordered pairs fixes the domain and image, not the codomain whenever targets remain unreached. In a **bipartite graph** drawing, list $A$ on the left, list the entire codomain $B$ on the right—including unreached vertices—and draw one arrow $a \to f(a)$ per input.
 
-Restricting the codomain to $\{p,q\}$ makes the same arrows surjective while leaving the collision at $p$ unchanged.
+Checking the **incoming** arrows at each $b \in B$ defines the three mapping properties:
+- **Injective:** every $b \in B$ has at most one preimage ($|fb| \le 1$), equivalently $\forall u, v \in A : f(u) = f(v) \implies u = v$.
+- **Surjective:** every $b \in B$ has at least one preimage ($|fb| \ge 1$), equivalently $\mathrm{im}(f) = B$, or $\forall y \in B\;\exists x \in A : f(x) = y$.
+- **Bijective:** both injective and surjective ($|fb| = 1$ for every $b \in B$).
 
-::: outline Proving injectivity and surjectivity for $f : A \to B$
-- **Injectivity:** Suppose $u, v \in A$ satisfy $f(u) = f(v)$. Deduce $u = v$.
-- **Surjectivity:** Let $y \in B$ be arbitrary. Construct $x \in A$ and verify both $x \in A$ and $f(x) = y$.
-- **Disproof:** One collision $u \ne v$ with $f(u) = f(v)$ breaks injectivity; one unreachable $y \in B$ breaks surjectivity.
+For example, take $p = \{(1, r), (2, r), (3, s), (4, t)\}$ with codomain $B = \{r, s, t, u\}$. Its domain is $\{1, 2, 3, 4\}$ and its image is $\{r, s, t\}$. It is not injective because $1 \ne 2$ satisfy $p(1) = r = p(2)$, and not surjective because $u \in B$ has no preimage. Shrinking the codomain to $\{r, s, t\}$ restores surjectivity without removing the collision at $r$.
+
+::: outline Proving or disproving injectivity and surjectivity for $f : A \to B$
+1. **Injective:** Assume $u, v \in A$ satisfy $f(u) = f(v)$ and deduce $u = v$. (Between total orders, strict monotonicity also implies injectivity.)
+2. **Surjective:** Fix an arbitrary $y \in B$, solve $f(x) = y$ for $x$, and verify both $x \in A$ and $f(x) = y$.
+3. **Disproof:** Give one explicit collision $u \ne v$ with $f(u) = f(v)$ for non-injectivity, or one unreached $y \in B$ for non-surjectivity.
 :::
 
-Test $h : \mathbb R \to \mathbb R$ defined by $h(x) = 2 + e^x$:
-- **Injective:** Suppose $h(u) = h(v)$. Then $2 + e^u = 2 + e^v \implies e^u = e^v \implies u = v$ (taking $\ln$).
-- **Not surjective onto $\mathbb R$:** Reaching $y = 2$ requires $e^x = 0$, impossible since $e^x > 0$ for all $x \in \mathbb R$.
-- **Bijective onto $(2, \infty)$:** For arbitrary $y > 2$, $y - 2 > 0$, so $x = \ln(y - 2) \in \mathbb R$ satisfies $h(x) = y$.
+**Worked example:** Let $h : \mathbb R \to \mathbb R$ be defined by $h(x) = 2 + e^x$.
+- **Injective:** If $h(u) = h(v)$, then $2 + e^u = 2 + e^v$, hence $e^u = e^v$, and applying $\ln$ gives $u = v$.
+- **Not surjective onto $\mathbb R$:** Since $e^x > 0$ for all $x \in \mathbb R$, we have $h(x) > 2$, so $y = 2 \in \mathbb R$ has no preimage.
+- **Bijective onto $(2, \infty)$:** Define $\tilde h : \mathbb R \to (2, \infty)$ by $\tilde h(x) = 2 + e^x$. For arbitrary $y \in (2, \infty)$, we have $y - 2 > 0$, so $x = \ln(y - 2) \in \mathbb R$ satisfies
 
-*(Set images $f(X)$, preimages $f^{-1}(Y)$, and output equivalence $\equiv_f$ are covered in [Week 6](?page=week06#w6-1) and [§6.4](?page=ch06#sec-6-4).)*
+$$
+\tilde h(x) = 2 + e^{\ln(y - 2)} = 2 + (y - 2) = y.
+$$
 
-## 2. Hasse diagrams, bounds, complete lattices, and well-founded induction
+Reversing every arrow of a bijection $f : A \to B$ produces its unique **inverse function** $f^{-1} : B \to A$ satisfying $f^{-1} \circ f = \mathrm{Id}_A$ and $f \circ f^{-1} = \mathrm{Id}_B$; here $\tilde h^{-1}(y) = \ln(y - 2)$.
 
-On the divisors $D_{18} = \{1,2,3,6,9,18\}$ under divisibility ($x \mid y$), the **Hasse diagram** retains only the **cover relation** $H_R = (R \setminus \mathrm{Id}_A) \setminus (R \setminus \mathrm{Id}_A)^2$: immediate upward steps ($1\to 2$, $1\to 3$, $2\to 6$, $3\to 6$, $3\to 9$, $6\to 18$, $9\to 18$; $1 \to 6$ is omitted because $1 \mid 2 \mid 6$).
+## 2. Partial orders, Hasse diagrams, bounds, and lattices
 
-Test $X = \{2,3\} \subseteq D_{18}$ with two separate questions:
-1. **Extrema inside $X$:** Neither $2$ nor $3$ divides the other, so $X$ has no **maximum** and no **minimum**—yet both $2$ and $3$ are **maximal** and **minimal** in $X$.
-2. **Bounds in the whole poset:** Common upper bounds of $\{2,3\}$ in $D_{18}$ are $\{6, 18\}$. Because $6 \mid 18$, the least upper bound (**supremum**) is $\sup X = 6 \notin X$. The only common lower bound is $1$, so $\inf X = 1 \notin X$.
+An endorelation $R \subseteq A \times A$ is a **partial order** on $A$ (and $(A, R)$ is a **poset**) if $R$ is reflexive, antisymmetric, and transitive: $R = R^*$ and $R \cap R^\top = \mathrm{Id}_A$. It is a **total** (or **linear**) **order** if additionally $R \cup R^\top = A \times A$. Its **strict part** $R_s = R \setminus \mathrm{Id}_A$ is transitive and asymmetric ($R_s \cap R_s^\top = \varnothing$).
+
+Standard examples include divisibility on $\mathbb N$ ($a \mid b \iff \exists k \in \mathbb N : b = ak$), subset inclusion $(2^A, \subseteq)$, and three word orders on $\Sigma^*$:
+- **Prefix:** $u \preceq_p v \iff \exists w \in \Sigma^* : v = uw$.
+- **Suffix:** $u \preceq_s v \iff \exists w \in \Sigma^* : v = wu$.
+- **Infix:** $u \preceq_i v \iff \exists w, w' \in \Sigma^* : v = wuw'$ ($u$ is a contiguous factor of $v$).
+
+The **cover relation** (drawn upward as the **Hasse diagram**) strips self-loops and composite strict steps:
+
+$$
+H_R = R_s \setminus R_s^2.
+$$
+
+On any **finite** poset, $H_R^* = R$: if $a R_s b$, finiteness guarantees a longest strictly ascending chain from $a$ to $b$, and consecutive elements of that chain must be covers.
+
+::: manim ch05_hasse_reduction.mp4 | Keep the covers, recover the order
+Stripping loops and transitive shortcuts from divisibility on $D_{12}$ leaves the cover edges $H_R$, whose closure restores the full order.
+:::
+
+For a subset $X \subseteq A$ of a poset $(A, R)$, separate **extrema inside $X$** from **bounds in $A$**:
+
+| Notion | Defining condition | Lies in $X$? | Unique? |
+| --- | --- | --- | --- |
+| Maximal in $X$ | $m \in X$ and $mR \cap X = \{m\}$ | Yes | No |
+| Maximum $\max X$ | $m \in X$ and $X \subseteq Rm$ | Yes | Yes |
+| Upper bound | $u \in A$ and $X \subseteq Ru$ | No | No |
+| Supremum $\sup X$ | $\min\{u \in A \mid X \subseteq Ru\}$ (least upper bound) | No | Yes |
+
+Reversing $R$ to $R^\top$ defines **minimal**, **minimum** ($\min X$), **lower bound** ($\ell \in A$ with $X \subseteq \ell R$), and **infimum** ($\inf X = \max\{\ell \in A \mid X \subseteq \ell R\}$). Always,
+
+$$
+x = \max X \;\iff\; (x = \sup X \text{ and } x \in X),
+$$
+
+with the dual rule for $\min X$ and $\inf X$. For $X = \varnothing$, every $a \in A$ is vacuously both an upper and a lower bound, so $\sup \varnothing = \min A$ and $\inf \varnothing = \max A$ when those extrema exist.
+
+**Worked example:** On the divisors $D_{18} = \{1, 2, 3, 6, 9, 18\}$ under divisibility, the covers are $1 \to 2$, $1 \to 3$, $2 \to 6$, $3 \to 6$, $3 \to 9$, $6 \to 18$, and $9 \to 18$. For $X = \{2, 3\}$:
+- Inside $X$, neither element divides the other, so both $2$ and $3$ are maximal and minimal in $X$, while $\max X$ and $\min X$ do not exist.
+- In $D_{18}$, the common upper bounds of $X$ are $\{6, 18\}$; since $6 \mid 18$, $\sup X = 6 \notin X$. The only common lower bound is $1$, so $\inf X = 1 \notin X$.
+
+In a Hasse diagram, collect the upper-bound set $U(X) = \{u \in A \mid X \subseteq Ru\}$ by tracing upward from every member of $X$. If $U(X)$ has two distinct incomparable minimal elements, no upper bound can lie below both, so $\sup X$ does not exist.
 
 ::: outline Proving $s = \sup X$ in a poset $(A, R)$
 1. **Upper bound:** Show $x R s$ for every $x \in X$.
-2. **Least upper bound:** Let $u \in A$ be any upper bound of $X$ ($x R u$ for all $x \in X$), and show $s R u$.
+2. **Least upper bound:** For an arbitrary $u \in A$ with $x R u$ for all $x \in X$, deduce $s R u$.
 :::
 
-In any poset $(A, R)$, if $a R b$, then $\sup\{a,b\} = b$ and $\inf\{a,b\} = a$. Consequently, if no two-element subset of a partial order $R$ has a supremum, then no two distinct elements are comparable, forcing $R = \mathrm{Id}_A$ (an equivalence relation).
+A poset $(A, R)$ is a **lattice** if every pair $\{a, b\}$ has both $\sup\{a, b\}$ and $\inf\{a, b\}$. It is a **meet-semilattice** (or **join-semilattice**) if only pair infima (or pair suprema) exist. For example, $(\{a, b\}^*, \preceq_p)$ is a meet-semilattice (longest common prefix) but not a lattice because $a$ and $b$ have no common upper bound.
 
-Next consider **infix containment** $\preceq_i$ ($u \preceq_i w$ iff $u$ is a contiguous substring of $w$). The distinct infixes of $xyy$ are $\varepsilon, x, y, xy, yy, xyy$; the common upper bounds of $\{x,y\}$ among these are $xy$ and $xyy$, so $\sup\{x,y\} = xy$.
+By induction on $|X|$, every lattice has $\sup X$ and $\inf X$ for every **finite nonempty** $X \subseteq A$. A poset is a **complete lattice** if *every* $X \subseteq A$ (finite, infinite, or empty) has both $\sup X$ and $\inf X$. Thus $(2^A, \subseteq)$ is complete ($\sup = \bigcup$, $\inf = \bigcap$, $\inf \varnothing = A$), whereas $(\mathbb Z, \le)$ is a lattice that is not complete. On a square-free divisor poset such as $D_{30}$, prime factorizations identify $(D_{30}, \mid)$ with $(2^{\{2,3,5\}}, \subseteq)$.
 
-::: manim ch05_infix_bounds.mp4 | Compare two sets of upper bounds
-Two incomparable minimal upper bounds prevent a supremum; merging at a single candidate below all other common upper bounds produces the supremum.
+::: manim ch05_divisor_lattice.mp4 | Divisors and subsets share the same cover structure
+Each divisor of $30$ corresponds to its subset of $\{2, 3, 5\}$, matching greatest common divisors with intersections and least common multiples with unions.
 :::
 
-A **lattice** is a poset in which every pair $\{a,b\}$ has both $\sup\{a,b\}$ and $\inf\{a,b\}$. For $(\Sigma^*, \preceq_i)$, the alphabet size is decisive:
-- If $|\Sigma| = 1$ (e.g. $\{a\}^*$), infix containment is a total order isomorphic to $(\mathbb N_0, \le)$, which is a lattice.
-- If $|\Sigma| \ge 2$ (say $x, y \in \Sigma$ are distinct), any common upper bound of $\{x,y\}$ in $\Sigma^*$ has length $\ge 2$. Both $xy$ and $yx$ are upper bounds of length $2$, neither is an infix of the other, and no shorter word contains both $x$ and $y$—so $\sup\{x,y\}$ does not exist in $\Sigma^*$, and $(\Sigma^*, \preceq_i)$ is not a lattice.
+Completeness follows from infima alone: if every $Y \subseteq A$ has $\inf Y$ (including $\inf \varnothing = \max A$), then every $X \subseteq A$ has $\sup X = \inf U(X)$. Indeed, every $x \in X$ is a lower bound of $U(X)$, so $x R (\inf U(X))$ makes $\inf U(X) \in U(X)$; and as a lower bound of $U(X)$, $\inf U(X)$ lies below every $u \in U(X)$.
 
-**Complete lattices and divisibility on $\mathbb N_0$ ($a \mid b \iff b \in a\mathbb N_0$):**
-- A poset is a **complete lattice** if every subset $X \subseteq A$—finite, infinite, or empty—has both $\sup X$ and $\inf X$. For $X = \varnothing$, every element of $A$ is vacuously both an upper and lower bound, so $\sup\varnothing = \min A$ and $\inf\varnothing = \max A$.
-- **Infima-complete theorem:** If a poset $(A, R)$ has $\inf X$ for every subset $X \subseteq A$ (including $\inf\varnothing = \max A$), then it is a complete lattice: for any $X \subseteq A$, its upper-bound set $U(X) = \{u \in A \mid \forall x \in X : xRu\}$ is nonempty (it contains $\max A$), and $\inf U(X)$ satisfies both conditions for $\sup X$.
-- **Divisibility on $\mathbb N_0$ vs. $\mathbb N$:** Because $0 = a \cdot 0$ for every $a \in \mathbb N_0$, $0$ is the greatest element of $(\mathbb N_0, \mid)$ while $1$ is the least element. Every nonempty subset $X \subseteq \mathbb N_0$ has a greatest common divisor (equal to $\inf_{\mid} X$, even when $X$ is infinite, since any nonzero $a \in X$ has finitely many divisors; and $\inf_{\mid}\{0\} = 0$), and $\inf_{\mid}\varnothing = 0$. By the infima-complete theorem, $(\mathbb N_0, \mid)$ is a complete lattice (with $\sup_{\mid} X = 0$ for any infinite $X \subseteq \mathbb N_0$). By contrast, $(\mathbb N, \mid)$ has no upper bound for $\mathbb N$, so it is a lattice that is not complete.
-- **Well-founded induction:** A poset $(A, R)$ is **well-founded** if every nonempty subset $S \subseteq A$ has at least one minimal element. To prove $P(a)$ for all $a \in A$, assume for contradiction that $F = \{a \in A \mid \neg P(a)\}$ is nonempty, pick a minimal element $m \in F$, use the fact that $P(x)$ holds for every $x$ strictly below $m$, and derive $P(m)$—a contradiction.
+## 3. Well-founded induction
 
-## 3. Ranking, strict weak orders, and linear extensions
+A partial order $(A, R)$ is **well-founded** if every nonempty subset $S \subseteq A$ has at least one minimal element. Every finite poset and $(\mathbb N_0, \le)$ are well-founded, whereas $(\mathbb Z, \le)$ is not.
 
-In a finite poset $(A, R)$ with covers $H_R$, define the **rank** $r(b) = 0$ if $H_R b = \varnothing$, and $r(b) = 1 + \max\{r(a) \mid a H_R b\}$ otherwise (setting $\max\varnothing := -1$ gives $r(b) = 1 + \max\{r(a) \mid a \in H_R b\}$ uniformly). On $D_{18}$: $r(1) = 0$, $r(2) = r(3) = 1$, $r(6) = r(9) = 2$, $r(18) = 3$. With memoization (initializing all ranks to $-1$ and starting from maximal vertices), each shared predecessor is computed once and reused.
-
-Define $a \sqsubset b \iff r(a) < r(b)$:
-- **Extends $R \setminus \mathrm{Id}_A$:** In a finite poset, $R = H_R^*$, so every strict comparison $a R_s b$ is witnessed by a nonempty cover path $a = x_0 \to x_1 \to \dots \to x_k = b$ ($k \ge 1$). Each cover increases rank by at least $1$, forcing $r(a) < r(b)$, hence $a \sqsubset b$.
-- **Strict weak order:** Because $<$ on $\mathbb N_0$ is asymmetric and transitive, $\sqsubset$ is asymmetric and transitive, and two elements are $\sqsubset$-incomparable iff $r(a) = r(b)$, which is an equivalence relation.
-- **Strict linear extension via a counter:** To break equal-rank ties in the recursive algorithm, maintain a global counter `c := 0`; after recursing on all cover predecessors of $b$, assign `r(b) := c` and increment `c := c + 1` (post-order numbering). Every predecessor still receives a strictly smaller number, and all values are distinct, turning any dependency DAG into a valid execution order.
-
-## 4. Lexicographic order, base-3 embedding, and factorial-base jumps
-
-Over $\Sigma = \{a,b\}$ with $a < b$, $u <_{\mathrm{lex}} v$ holds if either $u$ is a proper prefix of $v$, or at their first differing index $u$ has $a$ and $v$ has $b$. Checking reflexivity, antisymmetry (two distinct words either have one as a proper prefix or a unique first mismatch), transitivity (compare the smallest mismatch index among $u,v,w$), and totality shows $(\Sigma^*, \le_{\mathrm{lex}})$ is a **total order**.
-
-**Base-$3$ order embedding:** Map $w = w_1\cdots w_m \in \Sigma^*$ to $r(w) = \sum_{i=1}^m d(w_i) 3^{-i} \in [0,1)$ with $d(a) = 1, d(b) = 2$.
-- **Forward ($u <_{\mathrm{lex}} v \implies r(u) < r(v)$):** If $v = uz$ ($|z| \ge 1$), every added letter contributes $\ge 3^{-i} > 0$, so $r(u) < r(v)$. If $u = wax, v = wby$ ($|w| = k$), even all-$b$s in $x$ stay strictly below $\sum_{j > k+1} 2\cdot 3^{-j} = 3^{-(k+1)}$, giving $r(u) < r(w) + 2\cdot 3^{-(k+1)} \le r(v)$.
-- **Reverse ($r(u) < r(v) \implies u <_{\mathrm{lex}} v$):** By totality of $\le_{\mathrm{lex}}$, if $u \ge_{\mathrm{lex}} v$, then either $u = v$ (giving $r(u) = r(v)$) or $v <_{\mathrm{lex}} u$ (giving $r(v) < r(u)$ by the forward direction)—both contradicting $r(u) < r(v)$.
-- **Why base $2$ ($d(a)=0, d(b)=1$) fails:** Trailing $a$s contribute $0$; the words still satisfy $b <_{\mathrm{lex}} ba$, yet $r(b) = 1/2 = r(ba)$ fails to preserve strict order.
-
-**Missing Hasse covers on $\Sigma^*$:** Any cross-branch pair $uav <_{\mathrm{lex}} ubw$ admits $uava$ strictly in between, and $(u, ub)$ drops out because $u <_{\mathrm{lex}} ua <_{\mathrm{lex}} ub$. Thus $H_{\le_{\mathrm{lex}}} = \{(u, ua) \mid u \in \Sigma^*\}$, whose closure from $\varepsilon$ reaches only $a, aa, aaa, \dots$ and never reaches $b$, so $H_{\le_{\mathrm{lex}}}^* \ne {\le_{\mathrm{lex}}}$. On the finite set $\{a,b\}^{\le n}$, maximal-length words cannot be extended, so $(uab^{n-|u|-1}, ub)$ survives as a cover and $H_R^* = R$ holds.
-
-**Jumping $k$ cover steps in finite lexicographic permutation order ($\mathcal S_n$):** On $(\mathcal S_n, \le_{\mathrm{lex}})$, $H$ steps from each permutation to its immediate lexicographic successor, so $\hat h H^k$ is the permutation at $0$-based index $k$ after $\hat h = (1,2,\dots,n)$. Write $k$ in **factorial base** $k = d_{n-1}(n-1)! + \dots + d_1 1! + d_0 0!$ ($0 \le d_m \le m$) by successive quotient and remainder, and pick index $d_m$ from the sorted unused list at each position. For example, in $\mathcal S_4$ with $k = 9 = 1\cdot 3! + 1\cdot 2! + 1\cdot 1! + 0\cdot 0!$: pick index $1$ of $[1,2,3,4]\mapsto 2$, index $1$ of $[1,3,4]\mapsto 3$, index $1$ of $[1,4]\mapsto 4$, index $0$ of $[1]\mapsto 1$, yielding $(2,3,4,1)$.
-
-## 5. Permutations, cycles, and non-commuting composition
-
-A **permutation** on $[n]$ is a bijection $f : [n] \to [n]$. For inputs $1,2,3,4 \mapsto 3,2,4,1$, trace arrows from the smallest unused entry: $1 \mapsto 3 \mapsto 4 \mapsto 1$ gives $(1,3,4)$ and $2 \mapsto 2$ gives $(2)$, written $(1,3,4)(2)$ (or $(1,3,4)$ when $[4]$ is understood; every vertex of the permutation graph has in-degree $1$ and out-degree $1$).
-
-::: manim ch06_permutation_cycles.mp4 | From a table to disjoint cycles and composition
-Follow unused entries to read cycles, then apply the rightmost permutation first when composing two permutations.
+::: outline Well-founded induction (minimal counterexample)
+To prove $\forall a \in A : P(a)$ on a well-founded poset $(A, R)$:
+1. Let $F = \{a \in A \mid \neg P(a)\}$ and assume for contradiction that $F \ne \varnothing$.
+2. Pick a minimal element $m \in F$.
+3. Every $x \in A$ strictly below $m$ ($x R_s m$) satisfies $P(x)$. Use this (handling minimal elements of $A$ directly) to prove $P(m)$, contradicting $m \in F$.
 :::
 
-When composing $(f \circ g)(x) = f(g(x))$, apply the rightmost map $g$ first, then $f$, treating any omitted symbol as fixed. On $\{a,b,c,d\}$ with $\rho = (a,b,c)$ ($d$ fixed) and $\sigma = (a,c)(b,d)$:
-- **$\rho \circ \sigma$** ($\sigma$ first, then $\rho$): $a \xrightarrow{\sigma} c \xrightarrow{\rho} a$, $b \xrightarrow{\sigma} d \xrightarrow{\rho} d$, $d \xrightarrow{\sigma} b \xrightarrow{\rho} c$, $c \xrightarrow{\sigma} a \xrightarrow{\rho} b$, giving $(b,d,c)$ ($a$ fixed).
-- **$\sigma \circ \rho$** ($\rho$ first, then $\sigma$): $a \xrightarrow{\rho} b \xrightarrow{\sigma} d$, $d \xrightarrow{\rho} d \xrightarrow{\sigma} b$, $b \xrightarrow{\rho} c \xrightarrow{\sigma} a$, $c \xrightarrow{\rho} a \xrightarrow{\sigma} c$, giving $(a,d,b)$ ($c$ fixed), which differs from $\rho \circ \sigma$.
+**Worked example:** Prove on $(\mathbb N, \le)$ that every $n \in \mathbb N$ has the form $n = 2^k \cdot u$ with $k \in \mathbb N_0$ and $u$ odd. Suppose $F = \{n \in \mathbb N \mid n \text{ has no such form}\} \ne \varnothing$ and pick its minimal element $m$. If $m$ is odd, $m = 2^0 \cdot m$ contradicts $m \in F$. If $m$ is even, then $m/2 \in \mathbb N$ satisfies $m/2 < m$, so $m/2 = 2^k \cdot u$ by minimality of $m$, giving $m = 2^{k+1} \cdot u$—again a contradiction. Hence $F = \varnothing$.
 
-For repeated products such as $f \circ g \circ f \circ g$, compute $h = f \circ g$ once and use associativity ($h \circ f$, $h^2$).
+## 4. Ranking, strict weak orders, and linear extensions
+
+A **linear extension** (or **topological sort**) of a partial order $(A, R)$ is a total order $L$ on $A$ with $R \subseteq L$ (so $a R_s b \implies a L_s b$). On a finite poset, repeatedly selecting any minimal remaining element and deleting it yields a linear extension. When $R$ models computation dependencies ($s R t$ means $s$ is needed to compute $t$), different linear extensions correspond to different valid execution schedules, which can require different numbers of intermediate values to remain stored simultaneously.
+
+To group elements into parallel levels instead, define the **rank** $r : A \to \mathbb N_0$ recursively on $H_R$:
+
+$$
+r(b) = 1 + \max\{r(a) \mid a \in H_R b\} \qquad (\text{with } \max \varnothing := -1).
+$$
+
+Minimal elements satisfy $r(b) = 0$; on $D_{18}$, $r(1) = 0$, $r(2) = r(3) = 1$, $r(6) = r(9) = 2$, and $r(18) = 3$. Initializing $r(a) = -1$ and recursing from the maximal elements $M = \{a \in A \mid a H_R = \varnothing\}$ computes each vertex's rank once before any successor uses it.
+
+A relation $\sqsubset \subseteq A \times A$ is a **strict weak order (SWO)** if it is transitive ($\forall a, b, c \in A : a \sqsubset b \land b \sqsubset c \implies a \sqsubset c$), asymmetric ($\sqsubset \cap \sqsubset^\top = \varnothing$), and its incomparability relation $I = (A \times A) \setminus (\sqsubset \cup \sqsubset^\top)$ is an equivalence relation. Intuitively, $\sqsubset$ arranges $A$ into totally ordered tiers (the equivalence classes of $I$), with ties inside each tier and strict order between tiers.
+
+## 5. Lexicographic order and covers on infinite posets
+
+Given a total order $\le_\Sigma$ on an alphabet $\Sigma$, the **lexicographic order** $\le_{\mathrm{lex}}$ extends the prefix order $\preceq_p$ to a total order on $\Sigma^*$: put $u <_{\mathrm{lex}} v$ iff either $u$ is a proper prefix of $v$, or $u = wxu'$ and $v = wyv'$ for some $w \in \Sigma^*$ and letters $x <_\Sigma y$. Over $\{a, b\}$ with $a < b$, sample comparisons run
+
+$$
+\varepsilon <_{\mathrm{lex}} a <_{\mathrm{lex}} aa <_{\mathrm{lex}} ab <_{\mathrm{lex}} aba <_{\mathrm{lex}} b <_{\mathrm{lex}} ba.
+$$
+
+For positional base-$b$ expansions $(.d_1 \cdots d_m)_b = \sum_{i=1}^m d_i b^{-i} \in [0, 1)$ ($b > 1$), the **geometric series** bounds all digits past position $k$:
+
+$$
+\sum_{j=k+1}^{\infty} c \cdot b^{-j} = \frac{c \cdot b^{-(k+1)}}{1 - b^{-1}} = \frac{c}{b - 1} \, b^{-k}.
+$$
+
+Comparing the gap at the first mismatch $k$ against this tail bound tests whether an encoding strictly preserves order.
+
+On **infinite** posets, $H_R^* = R$ need not hold. While $(\mathbb N_0, \le)$ has covers $(n, n+1)$ with $H_{\le}^* = {\le}$, the rational order $(\mathbb Q, \le)$ places $\frac{p+q}{2}$ strictly between any $p < q$, leaving $H_{\le} = \varnothing$ and $H_{\le}^* = \mathrm{Id}_{\mathbb Q} \ne {\le}$. Whenever strictly intermediate elements eliminate too many cover edges, no Hasse diagram can reconstruct $R$.
+
+## 6. Permutations, disjoint cycles, and composition
+
+For $g : A \to B$ and $f : B \to C$, **composition** $f \circ g : A \to C$ applies the rightmost map first:
+
+$$
+(f \circ g)(a) = f(g(a)).
+$$
+
+Composition is associative, $(f \circ g) \circ h = f \circ (g \circ h)$, but generally not commutative. A **permutation** of $A$ is a bijection $f : A \to A$. On finite $A$, injective, surjective, and bijective coincide (unlike $n \mapsto n + 1$ on infinite $\mathbb N_0$).
+
+A permutation $f$ on $[n]$ has three standard representations:
+1. **Two-line notation:** inputs $1, \dots, n$ in the top row and outputs $f(1), \dots, f(n)$ underneath.
+2. **Directed graph ($f \subseteq [n] \times [n]$):** every vertex has out-degree $1$ and in-degree $1$, so the graph splits into vertex-disjoint directed cycles (fixed points $f(a) = a$ are self-loops).
+3. **Cycle notation:** from the smallest unused $a$, trace $a \mapsto f(a) \mapsto f^2(a) \mapsto \dots$ back to $a$ as $(a, f(a), \dots, f^{k-1}(a))$, and repeat. Disjoint cycles commute in writing order, each cycle may start at any of its elements, and $1$-cycles may be omitted once $[n]$ is fixed.
+
+**Worked example:** On $[5]$, let
+
+$$
+\alpha = \begin{pmatrix} 1 & 2 & 3 & 4 & 5 \\ 3 & 5 & 4 & 1 & 2 \end{pmatrix} = (1, 3, 4)(2, 5), \qquad \beta = \begin{pmatrix} 1 & 2 & 3 & 4 & 5 \\ 2 & 3 & 1 & 4 & 5 \end{pmatrix} = (1, 2, 3).
+$$
+
+For $\alpha \circ \beta$, apply $\beta$ first, then $\alpha$ (keeping omitted points fixed):
+- $1 \xrightarrow{\beta} 2 \xrightarrow{\alpha} 5 \xrightarrow{\beta} 5 \xrightarrow{\alpha} 2 \xrightarrow{\beta} 3 \xrightarrow{\alpha} 4 \xrightarrow{\beta} 4 \xrightarrow{\alpha} 1$, giving $(1, 5, 2, 4)$,
+- $3 \xrightarrow{\beta} 1 \xrightarrow{\alpha} 3$, giving fixed point $(3)$.
+
+Hence $\alpha \circ \beta = (1, 5, 2, 4)$. Reversing the order ($\alpha$ first, then $\beta$) gives $\beta \circ \alpha = (2, 5, 3, 4) \ne \alpha \circ \beta$. For repeated products such as $\alpha \circ \beta \circ \alpha \circ \beta$, associativity lets you compute $h = \alpha \circ \beta$ once and reuse $h \circ h$.

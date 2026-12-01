@@ -1,93 +1,170 @@
-Finite partitions and partial orders, infinite cardinalities via binary/base-$3$ embeddings and Cantor–Schröder–Bernstein, higher-order function spaces, inclusion–exclusion, and bounded integer compositions connect set theory to combinatorics.
+Counting finite partitions and partial orders, comparing infinite sets via injections and binary expansions, parsing higher-order function spaces, applying inclusion–exclusion, and encoding multisets with dividers all depend on representing each mathematical object so that bijections and overlaps are explicit.
 
-## 1. Equivalence relations, output partitions, and partial orders
+## 1. Equivalence relations, output partitions, and counting partial orders
 
-An equivalence relation on a finite set $A$ corresponds bijectively to a **partition** of $A$ into nonempty disjoint blocks. List partitions by **block-size profile** on $[3] = \{1,2,3\}$:
-- Profile $3$: $\{\{1,2,3\}\}$ ($1$ way).
-- Profile $2 + 1$: $\{\{1,2\},\{3\}\},\; \{\{1,3\},\{2\}\},\; \{\{2,3\},\{1\}\}$ ($3$ ways).
-- Profile $1 + 1 + 1$: $\{\{1\},\{2\},\{3\}\}$ ($1$ way).
+Every equivalence relation on a finite set $A$ corresponds bijectively to a **partition** of $A$ into nonempty, pairwise disjoint blocks. To count partitions systematically, group them by **block-size profile**: let $\lambda_i \in \mathbb N_0$ count blocks of size $i$, so
 
-This gives $1 + 3 + 1 = 5$ equivalence relations on $[3]$. On $[4]$, the five profiles ($4$, $3+1$, $2+2$, $2+1+1$, $1+1+1+1$) give $1 + 4 + 3 + 6 + 1 = 15$ (dividing by $2$ on $2+2$ since $\{1,2\}|\{3,4\}$ equals $\{3,4\}|\{1,2\}$).
+$$
+\sum_{i=1}^{|A|} i \cdot \lambda_i = |A|.
+$$
 
-Every function $f : [n] \to [m]$ induces the output equivalence $a \equiv_f b \iff f(a) = f(b)$, whose classes are the nonempty preimages $f^{-1}(y)$. Distinguish two counts:
-- **Distinct equivalence relations arising as $\equiv_f$ for $f \in [m]^{[n]}$:** A partition with $k$ blocks arises from some $f : [n] \to [m]$ iff $k \le m$. Thus $|\{\equiv_f \mid f \in [m]^{[n]}\}| = \sum_{k=1}^{\min(n,m)} S_{n,k}$, where $S_{n,k}$ is the Stirling number of the second kind (partitions of $n$ labeled elements into $k$ nonempty unlabeled blocks). When $m \ge n$ (as on $[4] \to [4]$), every partition arises, giving all $15$ equivalence relations.
-- **Functions inducing one fixed $k$-block partition:** Assign $k$ distinct outputs from $[m]$ to the $k$ blocks in $m(m-1)\cdots(m-k+1)$ ways. (Check on $[3]\to[3]$: $1(3) + 3(3\cdot 2) + 1(3\cdot 2\cdot 1) = 27 = 3^3$.)
+On $[3] = \{1, 2, 3\}$, the profiles are:
+- **$3$** ($\lambda_3 = 1$): $\{\{1, 2, 3\}\}$ ($1$ partition);
+- **$2 + 1$** ($\lambda_2 = 1, \lambda_1 = 1$): choose the singleton in $3$ ways ($3$ partitions);
+- **$1 + 1 + 1$** ($\lambda_1 = 3$): $\{\{1\}, \{2\}, \{3\}\}$ ($1$ partition);
 
-For **partial orders** on $[3]$, classify by Hasse cover edges: $0$ edges ($1$ antichain), $1$ edge ($3\cdot 2 = 6$), $2$-edge chain ($3! = 6$), V-shape ($3$), and inverted V ($3$), giving $19$ partial orders. In general, on any finite set $A$ there are at least as many partial orders as equivalence relations: fix any linear order $<$ on $A$ and turn each equivalence class into a chain ordered by $<$ (leaving distinct classes incomparable). Distinct partitions yield distinct connected components, so this map is injective.
+yielding $1 + 3 + 1 = 5$ equivalence relations. When $\lambda_i \ge 2$ blocks share the same size $i$, choosing them in order overcounts identical partitions by $\lambda_i!$: even on $[2]$ with profile $1 + 1$, picking the first singleton in $2$ ways counts $\{1\} \mid \{2\}$ and $\{2\} \mid \{1\}$ separately, so dividing by $2!$ recovers $1$.
 
-## 2. Binary & base-3 embeddings, countability, and Cantor–Schröder–Bernstein
+For any function $f : A \to B$, any $X \subseteq A$, and any $Y \subseteq B$, define the **image** and **preimage**:
 
-Map every subset $X \subseteq \mathbb N = \{1,2,3,\dots\}$ to the binary real $x = (0.b_1 b_2 b_3 \dots)_2 = \sum_{i=1}^{\infty} b_i 2^{-i}$ ($b_i = 1$ iff $i \in X$). When membership is periodic, evaluate with the **geometric series** $\sum_{k=0}^{\infty} a q^k = \frac{a}{1-q}$ ($|q| < 1$). For the even positive integers $E = \{2,4,6,\dots\}$, the bits are $0,1,0,1,\dots$, giving $x = \frac{1/4}{1 - 1/4} = \frac{1}{3}$.
+$$
+f(X) = \{f(a) \mid a \in X\} = Xf, \qquad f^{-1}(Y) = \{a \in A \mid f(a) \in Y\} = fY.
+$$
 
-Two subtleties require care:
-1. **$0 \notin \mathbb N$ convention:** With $\mathbb N = \{1,2,3,\dots\}$, the set $3\mathbb N = \{3,6,9,\dots\}$ gives $\frac{1/8}{1-1/8} = \frac{1}{7}$, whereas $3\mathbb N + 1 = \{4,7,10,\dots\}$ excludes $1$ (giving $\frac{1}{14}$ rather than $\frac{4}{7}$ for $3\mathbb N_0 + 1$) and $3\mathbb N + 2 = \{5,8,11,\dots\}$ excludes $2$ (giving $\frac{1}{28}$ rather than $\frac{2}{7}$). For non-periodic sets such as the primes $\mathbb P$, truncating after index $N$ leaves a tail error bounded by $\sum_{i > N} 2^{-i} = 2^{-N}$ (e.g. $N = 50$ fixes well over $8$ decimal digits).
-2. **Binary collisions vs. base-$3$ injection:** On all subsets $2^{\mathbb N}$, binary expansions collide because finite $\{1\}$ ($0.1000\dots_2 = 1/2$) equals infinite $\mathbb N \setminus \{1\} = \{2,3,4,\dots\}$ ($0.0111\dots_2 = 1/2$). Restricting to infinite subsets $\mathcal N \subseteq 2^{\mathbb N}$ removes trailing-$0$ words, making the binary map injective. To inject all subsets $2^{\mathbb N}$ (finite and infinite) into $\mathbb R$, use base $3$ with digits $d_i \in \{0, 1\}$ ($d_i = 1$ if $i \in X$, $0$ otherwise): if $X \ne Y$ first differ at position $k$ (say $k \in X \setminus Y$), then even if $Y$ has $1$s everywhere after $k$, $r(X) - r(Y) \ge 3^{-k} - \sum_{j > k} 3^{-j} = 3^{-k} - \frac{1}{2} 3^{-k} = \frac{1}{2} 3^{-k} > 0$.
-
-::: outline Cantor–Schröder–Bernstein (CSB) for proving $|A| = |B|$
-To prove $|A| = |B|$ without constructing an explicit bijection, construct two injections: $f : A \hookrightarrow B$ (giving $|A| \le |B|$) and $g : B \hookrightarrow A$ (giving $|B| \le |A|$). CSB then yields $|A| = |B|$.
+::: manim ch06_image_preimage.mp4 | Follow arrows forward for images and backward for preimages
+Following arrows from $X = \{1, 4\}$ gives $f(X) = \{r, g\}$; tracing backward from $\{r, g\}$ collects the full fibres $\{1, 2, 4, 5\}$.
 :::
 
-Three applications of CSB:
-- **Infinite subsets $\mathcal N$ of $\mathbb N$:** $\mathcal N \subseteq 2^{\mathbb N}$ gives $|\mathcal N| \le |2^{\mathbb N}|$; conversely, $X \mapsto \{2x \mid x \in X\} \cup \{1,3,5,\dots\}$ injects $2^{\mathbb N}$ into $\mathcal N$, so $|\mathcal N| = |2^{\mathbb N}| = |\mathbb R|$.
-- **Equivalence relations on $\mathbb N$:** Every equivalence relation is a subset of $\mathbb N \times \mathbb N$, giving $|\mathrm{Eq}(\mathbb N)| \le |2^{\mathbb N \times \mathbb N}| = |2^{\mathbb N}|$; conversely, mapping $X \subseteq \mathbb N$ to the partition putting $\{1,2\} \cup \{x+2 \mid x \in X\}$ in one block and all remaining elements as singletons injects $2^{\mathbb N}$ into $\mathrm{Eq}(\mathbb N)$.
-- **Finite subsets of $\mathbb N$ are countable:** Each finite subset $F \subseteq \mathbb N$ maps injectively to $\sum_{x \in F} 2^x \in \mathbb N_0$, while $n \mapsto \{n\}$ injects $\mathbb N$ into finite subsets, so $|\{F \subseteq \mathbb N \mid |F| < |\mathbb N|\}| = |\mathbb N|$.
+Grouping inputs by equal output yields the **output equivalence** $a \equiv_f a' \iff f(a) = f(a')$. Its equivalence classes are the nonempty single-point preimages $f^{-1}(b)$ ($b \in \mathrm{im}(f)$). Because distinct classes require distinct outputs in $B$, any partition arising as $\equiv_f$ can have at most $|B|$ blocks. For $f : [3] \to \{r, g\}$, the $1$-block and $2$-block partitions arise, while the $3$-block partition $\{\{1\}, \{2\}, \{3\}\}$ cannot.
 
-## 3. Function spaces and ordering infinite cardinalities
+On a finite set $A$, $H_R^* = R$ puts partial orders in bijection with valid **Hasse diagrams** (directed acyclic graphs without transitive shortcut edges). On $[2]$, classifying by cover-edge count gives $1$ antichain ($0$ edges) and $2$ chains ($1$ edge), for $3$ partial orders. On larger sets, list unlabeled Hasse shapes by edge count and count labelings of each shape modulo its symmetries.
 
-In the **function space** $B^A$ of all maps $f : A \to B$, base $B$ is the codomain and exponent $A$ is the domain, with $|B^A| = |B|^{|A|}$ (and $|B^\varnothing| = 1$, $|\varnothing^A| = 0$ for $A \ne \varnothing$). Evaluate nested spaces from the innermost parentheses outward:
+To prove $|\mathcal Y| \le |\mathcal X|$ between two families of relations or structures, construct an explicit **injection** $\Phi : \mathcal Y \to \mathcal X$ and check that distinct inputs produce distinct outputs.
 
-| Space | Input $\to$ Output type | Finite size | At $|A|=2,\; |B|=2,\; |C|=3$ | At $|A|=2,\; |B|=1,\; |C|=3$ |
-| --- | --- | --- | --- | --- |
-| $A^{(B^C)}$ | $(C \to B) \to A$ | $|A|^{|B|^{|C|}}$ | $2^{2^3} = 256$ | $2^{1^3} = 2$ |
-| $(A^B)^C$ | $C \to (B \to A)$ | $|A|^{|B|\cdot|C|}$ | $2^6 = 64$ | $2^3 = 8$ |
-| $A^{C\times B}$ | $(C \times B) \to A$ | $|A|^{|C|\cdot|B|}$ | $2^6 = 64$ | $2^3 = 8$ |
+## 2. Cardinality, countability, Cantor's theorem, and binary expansions
 
-**Currying** ($f \mapsto (c \mapsto (b \mapsto f(c,b)))$) proves $|A^{C\times B}| = |(A^B)^C|$ for all sets (finite or infinite), whereas the last two columns show $|A^{(B^C)}|$ and $|A^{C\times B}|$ are incomparable in general ($256 > 64$, yet $2 < 8$).
+Write $|A| = |B|$ if there is a bijection $A \to B$, $|A| \le |B|$ if there is an injection $A \to B$, and $|A| < |B|$ if $|A| \le |B|$ and $|A| \ne |B|$. Inclusion gives $A \subseteq B \implies |A| \le |B|$, and composition makes $\le$ and $=$ transitive.
 
-Combining currying, CSB, and Cantor's theorem ($|X| < |2^X|$) orders standard infinite cardinalities:
-- **Countable ($= |\mathbb N|$):** $\mathbb N$, $\mathbb Z$, $\mathbb Q$, $\mathbb N \times \mathbb N$, finite subsets of $\mathbb N$.
-- **Continuum ($= |2^{\mathbb N}| = |\mathbb R|$):** $[0,1]$, $\mathbb R$, $2^{\mathbb N}$, $\mathbb N^{\mathbb N}$, and $\mathbb R^{\mathbb N}$ (since $|2^{\mathbb N}| \le |\mathbb N^{\mathbb N}| \le |\mathbb R^{\mathbb N}| = |(2^{\mathbb N})^{\mathbb N}| = |2^{\mathbb N \times \mathbb N}| = |2^{\mathbb N}|$).
-- **Strictly larger ($= |2^{\mathbb R}|$):** $2^{\mathbb R}$, $\mathbb N^{\mathbb R}$, and $\mathbb R^{\mathbb R}$ (since $|2^{\mathbb R}| \le |\mathbb N^{\mathbb R}| \le |\mathbb R^{\mathbb R}| = |(2^{\mathbb N})^{\mathbb R}| = |2^{\mathbb N \times \mathbb R}| = |2^{\mathbb R}|$).
-- **Higher powers:** $|\mathbb N^{(\mathbb N^{\mathbb N})}| = |\mathbb N^{\mathbb R}| = |2^{\mathbb R}| = |2^{2^{\mathbb N}}|$.
+::: outline Cantor–Schröder–Bernstein theorem (CSB)
+If $|A| \le |B|$ (an injection $f : A \to B$) and $|B| \le |A|$ (an injection $g : B \to A$), then $|A| = |B|$ (a bijection between $A$ and $B$ exists).
+:::
 
-## 4. Inclusion–exclusion across all universe conventions
+A set $A$ is **countable** if $|A| \le |\mathbb N|$ (with $\mathbb N = \{1, 2, 3, \dots\}$ and $\mathbb N_0 = \{0, 1, 2, \dots\}$), and **uncountable** otherwise. For $A \ne \varnothing$, countability is equivalent to admitting an **enumeration** $e : \mathbb N \twoheadrightarrow A$ (sending $a \mapsto \min e^{-1}(\{a\})$ converts a surjection into an injection $A \hookrightarrow \mathbb N$).
 
-For three sets $A_1, A_2, A_3$, the **Principle of Inclusion–Exclusion (PIE)** alternates signs by intersection depth:
+Core countable sets:
+- **Hilbert's hotel:** $n \mapsto 2n$ shows $|\mathbb N| = |2\mathbb N|$, packing $\mathbb N$ into even indices and freeing infinitely many odd indices.
+- **Integers:** $z \mapsto 2z + 1$ ($z \ge 0$) and $z \mapsto -2z$ ($z < 0$) biject $\mathbb Z$ onto $\mathbb N$.
+- **Pairs and rationals:** Sweeping finite diagonals $n + m = 2, 3, \dots$ defines **Cantor's pairing bijection**
 
 $$
-|A_1 \cup A_2 \cup A_3| = |A_1| + |A_2| + |A_3| - |A_1 \cap A_2| - |A_1 \cap A_3| - |A_2 \cap A_3| + |A_1 \cap A_2 \cap A_3|.
+\pi : \mathbb N \times \mathbb N \to \mathbb N, \qquad \pi(n, m) = m + \frac{(m + n - 1)(m + n - 2)}{2},
 $$
 
-For divisibility sets, $A_{d_1} \cap A_{d_2} = A_{\mathrm{lcm}(d_1, d_2)}$ (not $d_1 \cdot d_2$ when $\gcd(d_1, d_2) > 1$). Match the formula to the stated universe:
+so $|\mathbb N \times \mathbb N| = |\mathbb N|$. Iterating $\pi$ gives $|\mathbb N^k| = |\mathbb N|$, encoding reduced fractions in $\mathbb Z \times \mathbb N$ gives $|\mathbb Q| = |\mathbb N|$ via CSB, and listing finite words by length gives $|\{0, 1\}^*| = |\mathbb N|$.
 
-| Universe $U$ | Size $|U|$ | Multiples of $d$ in $U$: $|A_d|$ | Boundary detail |
+::: manim ch07_pairing.mp4 | Sweeping finite diagonals enumerates every pair
+Finishing each diagonal $n + m = s$ before starting the next assigns every pair $(n, m) \in \mathbb N \times \mathbb N$ a unique natural number.
+:::
+
+**Cantor's theorem** proves $|A| < |2^A|$ for every set $A$. The map $a \mapsto \{a\}$ gives $|A| \le |2^A|$. If $f : A \to 2^A$ were surjective, then
+
+$$
+D = \{a \in A \mid a \notin f(a)\} \in 2^A
+$$
+
+would satisfy $D = f(d)$ for some $d \in A$, giving the contradiction $d \in D \iff d \notin f(d) = D$. Thus $2^{\mathbb N}$ is uncountable.
+
+::: manim ch07_diagonal.mp4 | Flipping the diagonal bit defeats every row
+Negating the diagonal of the characteristic bit table constructs a subset $D$ differing from row $i$ in column $i$ for every $i \in \mathbb N$.
+:::
+
+Identifying $X \subseteq \mathbb N$ with its characteristic sequence $(b_i)_{i \in \mathbb N} \in \{0, 1\}^{\mathbb N}$ ($b_i = 1 \iff i \in X$) assigns $X$ the binary expansion
+
+$$
+x = (.b_1 b_2 b_3 \dots)_2 = \sum_{i=1}^{\infty} b_i \, 2^{-i} \in [0, 1].
+$$
+
+Keep three details in view when evaluating these series:
+1. **$0 \notin \mathbb N$ convention:** Because $\mathbb N = \{1, 2, 3, \dots\}$, $k\mathbb N + r = \{kn + r \mid n \in \mathbb N\}$ starts at $n = 1$: $2\mathbb N = \{2, 4, 6, \dots\}$ and $2\mathbb N + 1 = \{3, 5, 7, \dots\}$ (excluding $1$), whereas $2\mathbb N_0 + 1 = \{1, 3, 5, \dots\}$.
+2. **Geometric series and truncation bounds:** For $|q| < 1$, $\sum_{k=0}^\infty a q^k = \frac{a}{1 - q}$. For $2\mathbb N$, the bits $(.010101\dots)_2$ give $\frac{1/4}{1 - 1/4} = \frac{1}{3}$; for $\{1, 5, 9, \dots\}$, $(.10001000\dots)_2$ gives $\frac{1/2}{1 - 1/16} = \frac{8}{15}$. Truncating any binary series after $N$ bits leaves a tail bounded by
+
+$$
+0 \le \sum_{i=N+1}^{\infty} b_i \, 2^{-i} \le \sum_{i=N+1}^{\infty} 2^{-i} = 2^{-N}
+$$
+
+(for example, $N = 10$ bounds the error by $2^{-10} < 10^{-3}$).
+3. **Binary collisions versus ternary separation:** Since $\sum_{j > \ell + 1} 2^{-j} = 2^{-(\ell + 1)}$, every terminating binary word collides with an infinite tail of $1$s: $(.b_1 \dots b_\ell 10^\omega)_2 = (.b_1 \dots b_\ell 01^\omega)_2$, such as $(.01000\dots)_2 = (.00111\dots)_2 = \frac{1}{4}$. In base $3$, omitting a digit—as in the **Cantor set** $C = \{\sum_{k=1}^\infty a_k 3^{-k} \mid a_k \in \{0, 2\}\}$—separates subintervals by middle-third gaps. Together with $x \mapsto \frac{e^x}{1 + e^x}$ from $\mathbb R$ onto $(0, 1)$, CSB gives
+
+$$
+|\mathbb N| < |2^{\mathbb N}| = |\{0, 1\}^{\mathbb N}| = |[0, 1]| = |\mathbb R| < |2^{\mathbb R}|.
+$$
+
+## 3. Function spaces and cardinal arithmetic
+
+The **function space** $B^A$ is the set of all maps $f : A \to B$, with $|A| \cdot |B| = |A \times B|$ and $|B|^{|A|} = |B^A|$. By definition, $|B^\varnothing| = 1$ (one empty map) and $|\varnothing^A| = 0$ for $A \ne \varnothing$. Two canonical bijections connect function spaces to subsets and tuples: identifying each subset $X \subseteq A$ with its characteristic function $\chi_X : A \to \{0, 1\}$ ($\chi_X(a) = 1 \iff a \in X$) proves $|2^A| = |\{0, 1\}^A|$ for every set $A$, and identifying each $k$-tuple $(a_1, \dots, a_k) \in A^k$ with the map $i \mapsto a_i$ from $[k]$ to $A$ gives $|A^k| = |A^{[k]}|$ ($k \in \mathbb N_0$).
+
+Read nested spaces from the innermost parentheses outward:
+- **$A^{C \times B}$:** maps $f : C \times B \to A$ (a $|C| \times |B|$ table with entries in $A$, count $|A|^{|C|\cdot|B|}$).
+- **$(A^B)^C$:** maps $g : C \to (B \to A)$ assigning each $c \in C$ its row function $B \to A$ (count $(|A|^{|B|})^{|C|} = |A|^{|B|\cdot|C|}$).
+- **$A^{(B^C)}$:** functionals $F : (C \to B) \to A$ taking a whole function $C \to B$ to one value in $A$ (count $|A|^{|B|^{|C|}}$).
+
+Compare sizes on small finite sets: at $|A| = 3, |B| = 2, |C| = 2$, all three spaces have size $3^4 = 81$, whereas at $|A| = 3, |B| = 3, |C| = 2$, $|A^{C \times B}| = |(A^B)^C| = 3^6 = 729$ while $|A^{(B^C)}| = 3^{3^2} = 3^9 = 19683$. Interpreting a table $f \in A^{C \times B}$ as its map of rows $c \mapsto (b \mapsto f(c, b)) \in (A^B)^C$ is **currying**; proving the bijection formally requires defining both the forward map $\Phi$ and its inverse $\Psi$ and verifying $\Psi \circ \Phi = \mathrm{Id}$ and $\Phi \circ \Psi = \mathrm{Id}$.
+
+Three monotonicity rules support CSB comparisons of infinite function spaces:
+1. If $|A| \le |A'|$ via $\iota : A \hookrightarrow A'$, then $|A^C| \le |(A')^C|$ via $f \mapsto \iota \circ f$.
+2. If $|C| \le |C'|$ via $\kappa : C \hookrightarrow C'$ and $A \ne \varnothing$ (fix $a_0 \in A$), then $|A^C| \le |A^{C'}|$ by returning $f(c)$ on $\kappa(c)$ and $a_0$ outside $\mathrm{im}(\kappa)$.
+3. If $|A| = |A'|$ and $|C| = |C'|$, then $|A^C| = |(A')^{C'}|$.
+
+## 4. Principle of Inclusion–Exclusion and Euler's $\varphi$-function
+
+For finite sets $A_1, \dots, A_n$, the **Principle of Inclusion–Exclusion (PIE)** alternates signs by intersection size:
+
+$$
+\left|\bigcup_{i=1}^{n} A_i\right| = \sum_{\varnothing \ne I \subseteq [n]} (-1)^{|I| - 1} \left|\bigcap_{i \in I} A_i\right|.
+$$
+
+For $n = 3$, this is $|A_1| + |A_2| + |A_3| - |A_1 \cap A_2| - |A_1 \cap A_3| - |A_2 \cap A_3| + |A_1 \cap A_2 \cap A_3|$, so an element in all three sets contributes $3 - 3 + 1 = 1$. Inside a finite universe $U$, elements belonging to **none** of $A_1, \dots, A_n$ number $|U \setminus \bigcup_{i=1}^n A_i| = |U| - |\bigcup_{i=1}^n A_i|$.
+
+::: manim ch07_overlaps.mp4 | Alternating signs keep every shared element counted once
+An element inside all three sets is counted three times by the singles, removed three times by the pairs, and restored once by the triple overlap.
+:::
+
+For divisibility sets $A_d$ (multiples of $d \ge 1$ in $U$), check two rules before computing:
+- **Intersections use least common multiples:** $A_{d_1} \cap A_{d_2} = A_{\mathrm{lcm}(d_1, d_2)}$ (not $d_1 d_2$ when $\gcd(d_1, d_2) > 1$).
+- **Match $|U|$ and $|A_d|$ to the interval:** $0$ is divisible by every $d \ge 1$, adding $+1$ whenever $0 \in U$.
+
+| Universe $U$ | Size $|U|$ | Multiples of $d \ge 1$ in $U$: $|A_d|$ | Boundary detail |
 | --- | --- | --- | --- |
-| $[N] = \{1, \dots, N\}$ | $N$ | $\lfloor N/d \rfloor$ | No $0$, so no $+1$; distinguish union (*divisible by*) from complement (*not divisible by*) |
-| $\{0, 1, \dots, N\}$ | $N + 1$ | $\lfloor N/d \rfloor + 1$ | $0$ is divisible by every $d \ge 1$, adding $+1$ to every term |
-| $\mathbb Z_N = \{0, \dots, N-1\}$ | $N$ | $N/d$ (when $d \mid N$) | Includes $0$, excludes $N$; avoiding all prime factors of $N$ equals $\varphi(N)$ |
+| $[N] = \{1, \dots, N\}$ | $N$ | $\lfloor N / d \rfloor$ | Excludes $0$, includes $N$ |
+| $\{0, 1, \dots, N\}$ | $N + 1$ | $1 + \lfloor N / d \rfloor$ | Includes both $0$ and $N$ |
+| $\mathbb Z_N = \{0, \dots, N - 1\}$ | $N$ | $N / d$ (when $d \mid N$) | Includes $0$, excludes $N$ |
 
-Example: in $\{0, 1, \dots, 30\}$ ($|U| = 31$), integers avoiding $2, 3, 5$ have singles $16 + 11 + 7 = 34$, pairs ($\mathrm{lcm} = 6, 10, 15$) $6 + 4 + 3 = 13$, triple ($\mathrm{lcm} = 30$) $2$, union $23$, and complement $31 - 23 = 8$. In $[30] = \{1, \dots, 30\}$, multiples of $2$, $3$, or $5$ number $(15 + 10 + 6) - (5 + 3 + 2) + 1 = 22$, leaving the same $30 - 22 = 8$ survivors because $0$ is divisible by all three.
+**Worked example 1:** Integers in $U = \{0, 1, \dots, 60\}$ ($|U| = 61$) divisible by neither $4$ nor $6$ have $|A_4| = 1 + 15 = 16$, $|A_6| = 1 + 10 = 11$, and $|A_{\mathrm{lcm}(4,6)}| = |A_{12}| = 1 + 5 = 6$, leaving $61 - (16 + 11 - 6) = 40$.
 
-::: manim ch07_overlaps.mp4 | Alternating signs keep every region counted once
-Adding singles overcounts overlaps; subtracting pairs and adding back the triple overlap restores an exact count.
+**Worked example 2 (Euler's $\varphi$-function):** Let $\mathbb P = \{2, 3, 5, 7, \dots\}$ denote the set of prime numbers. Two integers share a common divisor $> 1$ iff they share a **prime** divisor. For $n \in \mathbb N$ with prime divisors $\mathbb P_n = \{p \in \mathbb P \mid p \mid n\}$, **Euler's $\varphi$-function** counts integers in $\mathbb Z_n = \{0, \dots, n - 1\}$ sharing no prime divisor with $n$:
+
+$$
+\varphi(n) = n \prod_{p \in \mathbb P_n} \left(1 - \frac{1}{p}\right).
+$$
+
+For $n = 30 = 2 \cdot 3 \cdot 5$, PIE on $\mathbb Z_{30}$ gives $30 - (15 + 10 + 6) + (5 + 3 + 2) - 1 = 8 = 30(1 - \frac{1}{2})(1 - \frac{1}{3})(1 - \frac{1}{5})$.
+
+## 5. Multisets, stars and bars, and lower-bound shifts
+
+Recall that for $n \in \mathbb N_0$, the **factorial** $n! := \prod_{i=1}^n i$ ($0! = 1$) counts permutations of $[n]$, and for $0 \le k \le n$ the **binomial coefficient** $\binom{n}{k} := \frac{n!}{k!(n - k)!}$ counts $k$-element subsets of an $n$-element set (with $\binom{n}{k} = 0$ for $k > n$ or $k < 0$).
+
+A finite **multiset** over $[n]$ records multiplicities $(m_1, \dots, m_n) \in \mathbb N_0^n$ while forgetting draw order: $\{1, 3, 1\}_M$ corresponds to $(2, 0, 1)$. Multisets of size $k$ from $[n]$ therefore match nonnegative integer solutions to
+
+$$
+m_1 + m_2 + \dots + m_n = k \qquad (n \ge 1,\; k \ge 0).
+$$
+
+Encoding each $m_i$ in unary as $m_i$ identical tally marks (stars) separated by $n - 1$ dividers (bars) yields a bijection with strings of $k$ stars and $n - 1$ bars (for example, $\star\star \mid \mid \star$ encodes $(2, 0, 1)$). Choosing the $k$ star positions among $k + n - 1$ symbols gives
+
+$$
+\left|\{(m_1, \dots, m_n) \in \mathbb N_0^n \mid m_1 + \dots + m_n = k\}\right| = \binom{n + k - 1}{k} = \binom{n + k - 1}{n - 1}.
+$$
+
+::: manim ch08_multisets.mp4 | Dividers keep every bin visible, including empty ones
+Moving two dividers among three identical marks generates all $\binom{3 + 3 - 1}{3} = 10$ nonnegative triples summing to $3$.
 :::
 
-PIE also counts **restricted permutations**: permutations $\pi \in S_n$ avoiding two forbidden assignments (say $\pi(4) \ne 3$ and $\pi(5) \ne 4$) number $n! - 2(n-1)! + (n-2)!$ (subtracting each forbidden condition and adding back permutations violating both).
-
-## 5. Stars and bars: exact sum vs. “at most $k$” budget
-
-Distributing $k$ identical euros among $n$ named recipients so that the amounts sum to exactly $k$ ($x_1 + \dots + x_n = k$, $x_i \ge 0$) places $n - 1$ bars among $k$ stars: $\binom{k + n - 1}{n - 1} = \binom{k + n - 1}{k}$.
-
-When spending **at most $k$ euros** ($x_1 + \dots + x_n \le k$), introduce an $(n+1)$-st slack bin $x_{n+1} = k - (x_1 + \dots + x_n) \ge 0$ for the unspent remainder. Now $x_1 + \dots + x_n + x_{n+1} = k$ distributes $k$ identical euros among $n + 1$ bins, giving
+**Shifting lower bounds:** If each coordinate must satisfy $m_i \ge c_i$ (with $\sum_{i=1}^n c_i \le k$), pre-allocate $c_i$ units to bin $i$ and set $m_i' = m_i - c_i \in \mathbb N_0$. This bijects onto nonnegative solutions of
 
 $$
-\binom{k + (n + 1) - 1}{(n + 1) - 1} = \binom{n + k}{n} = \binom{n + k}{k}.
+m_1' + \dots + m_n' = k - \sum_{i=1}^{n} c_i,
 $$
 
-With a **minimum of $\ell$ euros per recipient** ($x_i \ge \ell$ for $i = 1, \dots, n$, still keeping $x_1 + \dots + x_n \le k$), pre-allocate $\ell$ euros to each of the $n$ recipients ($n\ell$ euros committed), leaving $k' = k - n\ell$ euros to distribute across the $n$ recipients plus the slack bin ($n + 1$ bins):
+giving $\binom{n + k' - 1}{n - 1}$ solutions for $k' = k - \sum_{i=1}^n c_i$. In particular, $m_i \ge 1$ gives $\binom{k - 1}{n - 1}$ ($k \ge n$). For example, $m_1 + m_2 + m_3 = 7$ with $m_1 \ge 2, m_2 \ge 1, m_3 \ge 1$ shifts to $m_1' + m_2' + m_3' = 3$, giving $\binom{3 + 3 - 1}{3 - 1} = \binom{5}{2} = 10$.
 
-$$
-\binom{n + (k - n\ell)}{n} = \binom{k - n(\ell - 1)}{n} \qquad (k \ge n\ell).
-$$
-
-Check on $k = 3$ euros, $n = 2$ recipients, minimum $\ell = 1$ each: pre-allocate $2$ euros, leaving $k' = 1$ euro for $2 + 1 = 3$ bins, giving $\binom{3}{2} = 3$ choices: $(1,1)$ keeping $1$, $(2,1)$ keeping $0$, and $(1,2)$ keeping $0$.
+Whenever a distribution problem imposes a different constraint on the sum or bins, look for a reversible bijection that turns the constrained tuples into nonnegative integer solutions of one exact sum.

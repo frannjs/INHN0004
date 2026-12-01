@@ -1,70 +1,114 @@
-The two-pass Extended Euclidean Algorithm, linear congruences in $\mathbb Z_n$ and $\langle \mathbb Z_n^*, \cdot_n, 1 \rangle$, modular and permutation powers, automorphism groups, and linear systems modulo $p$ form the computational core of number theory and group theory.
+Modular congruences, the two-pass Extended Euclidean Algorithm, group tables and Cayley graphs, element orders and powers, and Gaussian elimination over $\mathbb Z_p$ form the computational core of number theory and finite group theory.
 
-## 1. The two-pass EEA table, inverses, and linear congruences
+## 1. Congruences, Euler's totient, and the two-pass EEA table
 
-Write $x \equiv_n y$ for $n \mid (x - y)$, and $\mathbb Z_n^* = \{x \in \mathbb Z_n \mid \gcd(x, n) = 1\}$ with $|\mathbb Z_n^*| = \varphi(n) = \prod_{i=1}^r (p_i - 1) p_i^{e_i - 1}$ for prime factorization $n = \prod p_i^{e_i}$.
+Fix $n \in \mathbb N$. Integers $a, b \in \mathbb Z$ are **congruent modulo $n$**, written $a \equiv_n b$, iff $n \mid (b - a)$. This equivalence relation partitions $\mathbb Z$ into $n$ **residue classes** $[a]_n = a + n\mathbb Z$ ($\mathbb Z / n\mathbb Z$), with standard representatives $\mathbb Z_n = \{0, 1, \dots, n - 1\}$ given by $a \bmod n = a - \lfloor a / n \rfloor n$.
 
-The **5-column two-pass EEA table** starts with $0 < a \le b$ (if $a > b$, swap them first and track which column belongs to which input):
-- **Downward pass:** Compute $k = \lfloor b / a \rfloor$ and replace $(a, b)$ with $(b \bmod a,\; a)$ until $a$ divides $b$. The last nonzero $a$ equals $g = \gcd(a_0, b_0)$.
-- **Upward pass:** Start at the bottom nonzero row with $(\alpha, \beta) = (1, 0)$ (satisfying $1 \cdot g + 0 \cdot b_{\text{last}} = g$). Moving up one row with quotient $k$ and lower values $(\alpha', \beta')$, compute $\alpha = \beta' - k \cdot \alpha'$ and $\beta = \alpha'$. Every row maintains the invariant $\alpha \cdot a + \beta \cdot b = g$.
+Addition and multiplication are **compatible** with $\equiv_n$: if $a \equiv_n a'$ and $b \equiv_n b'$, then $a + b \equiv_n a' + b'$ and $ab \equiv_n a'b'$. Any intermediate term may therefore be replaced by a smaller congruent representative (including negative ones). For example, modulo $13$, using $11 \equiv_{13} -2$ and $5^2 = 25 \equiv_{13} -1$ gives
 
-Trace $a = 28,\; b = 99$ ($0 < 28 \le 99$):
+$$
+5^5 + 8 \cdot 11 \equiv_{13} (5^2)^2 \cdot 5 + 8(-2) \equiv_{13} (-1)^2 \cdot 5 - 16 \equiv_{13} 5 - 3 = 2.
+$$
 
-| $a$ | $b$ | $k = \lfloor b/a \rfloor$ | $\alpha$ | $\beta$ | Invariant check $\alpha a + \beta b = 1$ |
+For $n \ge 2$, the **coprime remainders** form $\mathbb Z_n^* = \{k \in \mathbb Z_n \mid \gcd(k, n) = 1\}$, with **Euler's totient** $\varphi(n) = |\mathbb Z_n^*|$ given by inclusion–exclusion:
+
+$$
+\varphi(n) = n \prod_{p \in \mathbb P,\, p \mid n} \left(1 - \frac{1}{p}\right).
+$$
+
+In particular, $\varphi(p^e) = p^e - p^{e - 1}$ for prime $p$ and $e \ge 1$ ($\varphi(p) = p - 1$), and $\varphi(mn) = \varphi(m)\varphi(n)$ when $\gcd(m, n) = 1$ (e.g. $\varphi(15) = 2 \cdot 4 = 8$).
+
+### The 5-column two-pass EEA table
+
+For $0 < a \le b$, dividing $b = ka + r$ ($k = \lfloor b / a \rfloor$, $r = b \bmod a$) preserves common divisors, so $\gcd(a, b) = \gcd(r, a)$. **Bézout's lemma** gives $\alpha, \beta \in \mathbb Z$ with $\gcd(a, b) = \alpha a + \beta b$. The **Extended Euclidean Algorithm (EEA)** computes both in a 5-column table $a \mid b \mid \lfloor b / a \rfloor \mid \alpha \mid \beta$ (if $a > b$, swap them first and track which column belongs to which input):
+1. **Downward pass:** Compute $k = \lfloor b / a \rfloor$ and $r = b - ka$; while $r > 0$, move to $(r, a)$. When $r = 0$, the bottom entry $a$ equals $g = \gcd(a_0, b_0)$.
+2. **Upward pass:** Initialize the bottom row with $(\alpha, \beta) = (1, 0)$ (since $1 \cdot g + 0 \cdot b_{\text{last}} = g$). Moving up one row with quotient $k$ from lower values $(\alpha', \beta')$, substitute $r = b - ka$ into $\alpha' r + \beta' a = g$ to obtain $\alpha = \beta' - k\alpha'$ and $\beta = \alpha'$. Every row maintains the invariant $\alpha a + \beta b = g$.
+
+Trace $a = 11$, $b = 26$ ($0 < 11 \le 26$):
+
+| $a$ | $b$ | $\lfloor b / a \rfloor$ | $\alpha$ | $\beta$ | Check $\alpha a + \beta b = 1$ |
 | --- | --- | --- | --- | --- | --- |
-| $28$ | $99$ | $3$ | $46$ | $-13$ | $46(28) - 13(99) = 1288 - 1287 = 1$ |
-| $15$ | $28$ | $1$ | $-13$ | $7$ | $-13(15) + 7(28) = -195 + 196 = 1$ |
-| $13$ | $15$ | $1$ | $7$ | $-6$ | $7(13) - 6(15) = 91 - 90 = 1$ |
-| $2$ | $13$ | $6$ | $-6$ | $1$ | $-6(2) + 1(13) = 1$ |
-| $1$ | $2$ | $2$ | $1$ | $0$ | $1(1) + 0(2) = 1$ |
+| $11$ | $26$ | $2$ | $-7$ | $3$ | $(-7)(11) + 3(26) = 1$ |
+| $4$ | $11$ | $2$ | $3$ | $-1$ | $3(4) + (-1)(11) = 1$ |
+| $3$ | $4$ | $1$ | $-1$ | $1$ | $(-1)(3) + 1(4) = 1$ |
+| $1$ | $3$ | $3$ | $1$ | $0$ | $1(1) + 0(3) = 1$ |
 
-The top row gives $\gcd(28, 99) = 1 = 46(28) - 13(99)$, so modulo $99$ we obtain $28^{-1} = 46$ in $\langle \mathbb Z_{99}^*, \cdot_{99}, 1 \rangle$.
+The top row yields $(-7) \cdot 11 + 3 \cdot 26 = 1$, so modulo $26$ we read $11^{-1} = (-7) \bmod 26 = 19$ in $(\mathbb Z_{26}^*, \cdot_{26}, 1)$ (check: $11 \cdot 19 = 209 = 8 \cdot 26 + 1$).
 
-::: manim ch12_eea_bezout.mp4 | Downward quotients and upward Bézout recovery
-Compute quotients downward until the remainder reaches $\gcd(a,b)$, then propagate $(\alpha, \beta) = (\beta' - k\alpha', \alpha')$ upward to the top row.
-:::
+### Solving linear congruences
 
-::: lab ch12
-:::
+To solve $ax \equiv_n c$ in $\mathbb Z_n$:
+- **When $\gcd(a, n) = 1$:** Find $a^{-1} \in \mathbb Z_n^*$ via the EEA and multiply both sides: $x \equiv_n a^{-1} c$.
+- **When $d = \gcd(a, n) > 1$:** Solutions exist **iff $d \mid c$**. Divide the entire congruence by $d$ to obtain $(a / d) x \equiv_{n / d} (c / d)$, find the unique solution $x_0 \in \mathbb Z_{n / d}$, and lift to all $d$ solutions in $\mathbb Z_n$: $x_0,\; x_0 + n/d,\; \dots,\; x_0 + (d - 1)n/d$. Example: $6x \equiv_{10} 4$ ($d = 2 \mid 4$) reduces to $3x \equiv_5 2 \implies x \equiv_5 4$, giving $x \in \{4, 9\}$ in $\mathbb Z_{10}$.
 
-**Solving linear congruences $a x \equiv_n c$:**
-- **When $\gcd(a, n) = 1$:** Find $a^{-1} \in \mathbb Z_n^*$ via the EEA and multiply both sides: $x \equiv_n a^{-1} c$. Example: to solve $x \equiv_{12} 1$ and $x \equiv_5 0$, write $x = 12k + 1 \equiv_5 0 \implies 2k \equiv_5 4 \implies k \equiv_5 2^{-1}\cdot 4 = 3 \cdot 4 \equiv_5 2$, giving least positive $x = 12(2) + 1 = 25$.
-- **When $d = \gcd(a, n) > 1$:** Solutions exist iff $d \mid c$. Divide the congruence by $d$ to obtain $(a/d) x \equiv_{n/d} (c/d)$, solve uniquely for $x_0 \bmod (n/d)$, and list all $d$ solutions in $\mathbb Z_n$: $x_0,\; x_0 + n/d,\; \dots,\; x_0 + (d-1)n/d$.
+## 2. Groups, operation tables, cyclic subgroups, and Cayley graphs
 
-## 2. Modular powers, negative-base/exponent reductions, power towers, and $\pi^k$
+A **group** $(G, \cdot, 1)$ is a set $G$ with a closed associative operation $\cdot : G \times G \to G$, a neutral element $1$ ($a \cdot 1 = 1 \cdot a = a$), and an inverse $a^{-1}$ for every $a \in G$ ($a \cdot a^{-1} = a^{-1} \cdot a = 1$). It is **commutative (abelian)** if $ab = ba$ for all $a, b \in G$ (where additive notation $(G, +, 0)$ may be used). The **order** of $G$ is $|G|$. Core finite examples are $(\mathbb Z_n, +_n, 0)$, $(\mathbb Z_n^*, \cdot_n, 1)$, the **symmetric group** $(\mathcal S_n, \circ, \mathrm{Id}_{[n]})$ with $(f \circ g)(x) = f(g(x))$, and any graph's **automorphism group** $(\mathrm{Aut}(G), \circ, \mathrm{Id}_V)$.
 
-Always reduce the base modulo $m$ first, then apply four rules:
-1. **Negative-base reduction:** Whenever $a \bmod m$ is close to $m$, replace it with a small negative representative. For example, $7886 \bmod 493 = 491 \equiv_{493} -2$, turning $7886^{10}$ into $(-2)^{10} = 1024 \equiv_{493} 38$.
-2. **Euler / Fermat and negative exponents (only when $\gcd(a, m) = 1$):**
-   - When $\gcd(a, m) = 1$, $a^{\varphi(m)} \equiv_m 1$, so reduce the exponent modulo $\varphi(m)$ (for prime $p \nmid a$, modulo $p - 1$).
-   - If the reduced exponent sits just below $\varphi(m)$, use $a^{\varphi(m) - r} \equiv_m (a^{-1})^r$. For instance, modulo prime $p = 911$, $76^{909} = 76^{910 - 1} \equiv_{911} 76^{-1} = 12$ via one EEA instead of $9$ squarings.
-   - When $\gcd(a, m) > 1$, Euler's theorem does not apply: check if $a \equiv_m 0$, or trace small powers $a^1, a^2, a^3, \dots \bmod m$ until a cycle repeats (e.g. $2^1=2, 2^2=4, 2^3=8, 2^4 \equiv_{12} 4$).
-3. **Repeated squaring and power towers $a^{(b^c)} \bmod p$:** For $7^{13} \bmod 19$, expand $13 = 8 + 4 + 1$, square mod $19$ ($7^1\equiv 7, 7^2\equiv 11, 7^4\equiv 7, 7^8\equiv 11$), and multiply: $11\cdot 7\cdot 7 \equiv_{19} 7$. For a power tower $a^{(b^c)} \bmod p$ (prime $p \nmid a$), reduce the outer base $a \bmod p$, then reduce the exponent $b^c$ modulo $\varphi(p) = p - 1$; if $\gcd(b, p - 1) = 1$, reduce $c$ modulo $\varphi(p - 1)$.
-4. **Permutation powers $\pi^k$:** Disjoint cycles commute, and a cycle of length $\ell$ has period $\ell$, so $\mathrm{ord}(\pi) = \mathrm{lcm}(\ell_1, \dots, \ell_r)$ and $\pi^{-1}$ reverses every cycle. Reduce $k$ modulo each cycle length independently: for $\pi = (1,2,3)(4,5)$ ($\mathrm{ord}(\pi) = 6$), $\pi^{100} = (1,2,3)^1 (4,5)^0 = (1,2,3)$ and $\pi^{101} = \pi^5 = \pi^{-1} = (1,3,2)(4,5)$.
+In every group, $1$ and $a^{-1}$ are unique, $(ab)^{-1} = b^{-1}a^{-1}$, and left/right multiplication maps $\ell_a(x) = ax$ and $r_a(x) = xa$ are bijections. Hence every finite **operation table** (row $a$, column $b$ holds $a \cdot b$) is a **Latin square**—each element occurs once per row and once per column—and is symmetric across the main diagonal iff $G$ is abelian. For composition $\circ$, entry $(f, g) = f \circ g$ applies the **column** map $g$ first and the **row** map $f$ second.
 
-## 3. Automorphism groups, cyclic subgroups, and generators
+**Worked example ($\mathcal S_3$):** Write $e = \mathrm{Id}_{[3]}$. Check non-commutativity: $((1, 2) \circ (1, 3))(1) = 3$, $3 \mapsto 2$, $2 \mapsto 1$, giving $(1, 3, 2)$, whereas $(1, 3) \circ (1, 2) = (1, 2, 3)$.
 
-The automorphisms $\mathrm{Aut}(G)$ of a graph form a finite group $\langle \mathrm{Aut}(G), \circ, \mathrm{Id}_V \rangle$ with $(f \circ g)(x) = f(g(x))$ (rightmost/column map $g$ first, then row map $f$).
+| $\circ$ | $e$ | $(1, 2)$ | $(1, 3)$ | $(2, 3)$ | $(1, 2, 3)$ | $(1, 3, 2)$ |
+| --- | --- | --- | --- | --- | --- | --- |
+| $e$ | $e$ | $(1, 2)$ | $(1, 3)$ | $(2, 3)$ | $(1, 2, 3)$ | $(1, 3, 2)$ |
+| $(1, 2)$ | $(1, 2)$ | $e$ | $(1, 3, 2)$ | $(1, 2, 3)$ | $(2, 3)$ | $(1, 3)$ |
+| $(1, 3)$ | $(1, 3)$ | $(1, 2, 3)$ | $e$ | $(1, 3, 2)$ | $(1, 2)$ | $(2, 3)$ |
+| $(2, 3)$ | $(2, 3)$ | $(1, 3, 2)$ | $(1, 2, 3)$ | $e$ | $(1, 3)$ | $(1, 2)$ |
+| $(1, 2, 3)$ | $(1, 2, 3)$ | $(1, 3)$ | $(2, 3)$ | $(1, 2)$ | $(1, 3, 2)$ | $e$ |
+| $(1, 3, 2)$ | $(1, 3, 2)$ | $(2, 3)$ | $(1, 2)$ | $(1, 3)$ | $e$ | $(1, 2, 3)$ |
 
-On the $4$-vertex **diamond** (cycle $1-2-3-4-1$ plus chord $\{2,4\}$), vertex degrees constrain the $4$ automorphisms to $\mathrm{id},\; \alpha = (1,3),\; \beta = (2,4),\; \gamma = (1,3)(2,4)$:
+### Subgroups, cyclic subgroups, and Cayley graphs
 
-| $\circ$ | $\mathrm{id}$ | $\alpha$ | $\beta$ | $\gamma$ |
-| --- | --- | --- | --- | --- |
-| $\mathrm{id}$ | $\mathrm{id}$ | $\alpha$ | $\beta$ | $\gamma$ |
-| $\alpha$ | $\alpha$ | $\mathrm{id}$ | $\gamma$ | $\beta$ |
-| $\beta$ | $\beta$ | $\gamma$ | $\mathrm{id}$ | $\alpha$ |
-| $\gamma$ | $\gamma$ | $\beta$ | $\alpha$ | $\mathrm{id}$ |
+A subset $H \subseteq G$ is a **subgroup** ($H \le G$) if $(H, \cdot, 1)$ is itself a group (iff $H \ne \emptyset$ and $ab^{-1} \in H$ for all $a, b \in H$). Defining $a^0 = 1$, $a^{k + 1} = a^k a$, and $a^{-k} = (a^{-1})^k$, the **cyclic subgroup** generated by $a$ is $\langle a \rangle = \{a^k \mid k \in \mathbb Z\}$, and its size $\operatorname{ord}(a) = |\langle a \rangle|$ is the **order of $a$**. In $\mathcal S_3$, the cyclic subgroups are $\langle e \rangle = \{e\}$, the three $2$-element subgroups $\langle (1, 2) \rangle, \langle (1, 3) \rangle, \langle (2, 3) \rangle$, and $\langle (1, 2, 3) \rangle = \langle (1, 3, 2) \rangle = \{e, (1, 2, 3), (1, 3, 2)\}$.
 
-Every group table is a **Latin square** (each element appears once per row and once per column); non-abelian groups ($S_3, D_4$) are not symmetric across the diagonal.
-- **Cyclic subgroup:** $\langle x \rangle = \{\mathrm{id}, x, x^2, \dots, x^{\mathrm{ord}(x)-1}\}$. Above, $\langle \alpha \rangle = \{\mathrm{id}, \alpha\}$ has size $2$, so no single element generates the diamond group.
-- **Generating set:** In a finite group $A$, a subset $\Sigma \subseteq A$ generates $A$ iff the directed Cayley graph $(A, \{(x, x \circ a) \mid a \in \Sigma\})$ is strongly connected (here $\Sigma = \{\alpha, \beta\}$ generates the diamond group since $\alpha \circ \beta = \gamma$).
+For any subset $\Sigma \subseteq G$, let $\langle \Sigma \rangle$ denote all finite products of elements of $\Sigma \cup \Sigma^{-1}$. The **directed Cayley graph** of $G$ with respect to $\Sigma$ is
 
-## 4. Linear systems in $\mathbb Z_p$ and primitive-root tables
+$$
+\Gamma(G, \Sigma) = \bigl(G,\; \{(x, x \cdot a) \mid x \in G,\, a \in \Sigma\}\bigr),
+$$
 
-Modulo a prime $p$, every nonzero residue has a multiplicative inverse, so Gaussian elimination works identically to $\mathbb R$ (replacing division by $c$ with multiplication by $c^{-1} \bmod p$).
+with each edge $(x, x \cdot a)$ labeled by the right-multiplier $a \in \Sigma$. Its connected components are the equal-sized cosets $x\langle \Sigma \rangle$ (with $1\langle \Sigma \rangle = \langle \Sigma \rangle$). In a finite group, $a^{-1} = a^{\operatorname{ord}(a) - 1}$, so $\Sigma$ is a **generating set** ($\langle \Sigma \rangle = G$) **iff $\Gamma(G, \Sigma)$ is connected**. In $\mathcal S_3$, $\Sigma = \{\sigma, \tau\}$ with $\sigma = (1, 2)$ and $\tau = (1, 2, 3)$ forms two directed $\tau$-cycles $e \to (1, 2, 3) \to (1, 3, 2) \to e$ and $(1, 2) \to (2, 3) \to (1, 3) \to (1, 2)$ bridged by the $\sigma$-edges $e \leftrightarrow (1, 2)$, $(1, 2, 3) \leftrightarrow (1, 3)$, and $(1, 3, 2) \leftrightarrow (2, 3)$, making $\Gamma(\mathcal S_3, \{\sigma, \tau\})$ connected.
 
-When a **generator power table** $a_i = g^i \bmod p$ ($i \in \{1, \dots, p-1\}$, with $g^{p-1} \equiv_p 1$) is available, both multiplication and inversion reduce to exponent arithmetic:
-- **Multiply:** $g^i \cdot_p g^j = g^{(i + j) \bmod (p-1)}$ (treating $0$ as $p - 1$, i.e. $1$).
-- **Invert:** $(g^i)^{-1} = g^{(p - 1) - i}$ for $1 \le i < p - 1$ (and $1^{-1} = 1$ at $i = p - 1$).
+## 3. Element orders, modular powers, and permutation powers
 
-Example: solve $2x + 3y \equiv_7 1$ and $5x + y \equiv_7 4$. From the second equation, $y \equiv_7 4 - 5x \equiv_7 4 + 2x$; substituting gives $2x + 3(4 + 2x) = 12 + 8x \equiv_7 5 + x \equiv_7 1 \implies x \equiv_7 3$ and $y \equiv_7 4 + 6 \equiv_7 3$. Substituting $(3,3)$ back into both congruences verifies the solution.
+In a finite group $G$, the cycles $x\langle a \rangle$ of $\Gamma(G, \{a\})$ partition $G$ into equal blocks of size $\operatorname{ord}(a) = \min\{k \in \mathbb N \mid a^k = 1\}$, so $\operatorname{ord}(a)$ divides $|G|$ (a consequence of **Lagrange's theorem**, $|H| \mid |G|$). With group exponent $\lambda_G = \operatorname{lcm}\{\operatorname{ord}(x) \mid x \in G\}$, every $a \in G$ and $k \in \mathbb Z$ satisfy
+
+$$
+a^k = a^{k \bmod \operatorname{ord}(a)} = a^{k \bmod \lambda_G} = a^{k \bmod |G|},
+$$
+
+and in particular $a^{|G|} = a^{\lambda_G} = a^{\operatorname{ord}(a)} = 1$ and $a^{-1} = a^{|G| - 1} = a^{\operatorname{ord}(a) - 1}$.
+
+### Computing large modular powers by hand
+
+Applying this to $(\mathbb Z_n^*, \cdot_n, 1)$ gives **Euler's theorem** ($a^{\varphi(n)} \equiv_n 1$ when $\gcd(a, n) = 1$) and **Fermat's little theorem** (for prime $p$, $a^{p - 1} \equiv_p 1$ when $p \nmid a$, and $a^p \equiv_p a$ for all $a \in \mathbb Z$). Always reduce the base $a \bmod n$ first (noting $0$, $1$, or small negative residues), then proceed by $\gcd(a, n)$:
+- **When $\gcd(a, n) = 1$:** Reduce $k$ modulo $\varphi(n)$ (or a smaller multiple of $\operatorname{ord}(a)$). Example modulo $p = 13$ ($\varphi(13) = 12$): since $100 = 8 \cdot 12 + 4$, $3^{100} \equiv_{13} 3^4 = 81 \equiv_{13} 3$.
+- **When $\gcd(a, n) > 1$:** Euler's theorem does **not** apply. Check $a \equiv_n 0$, or list $a^1, a^2, a^3, \dots \bmod n$ until they repeat or stabilize: modulo $10$, $2^1 = 2, 2^2 = 4, 2^3 = 8, 2^4 = 6, 2^5 \equiv_{10} 2$ (period $4$ for $k \ge 1$); modulo $18$, $3^1 = 3, 3^2 = 9, 3^3 \equiv_{18} 9$ (constant $9$ for $k \ge 2$).
+- **Repeated squaring (any base and modulus):** Expand $k$ in binary, square modulo $n$, and multiply the matching powers. For $3^{13} \bmod 17$ ($13 = 8 + 4 + 1$): $3^1 \equiv 3$, $3^2 \equiv 9$, $3^4 \equiv 13 \equiv -4$, $3^8 \equiv 16 \equiv -1$, so $3^{13} \equiv_{17} (-1)(-4)(3) = 12$.
+
+### Powers of permutations in cycle notation
+
+In $\mathcal S_n$, disjoint cycles commute and a cycle of length $\ell$ has period $\ell$, so for disjoint cycles of lengths $\ell_1, \dots, \ell_r$:
+
+$$
+\operatorname{ord}(\pi) = \operatorname{lcm}(\ell_1, \dots, \ell_r).
+$$
+
+Its inverse $\pi^{-1}$ reverses every cycle, and $\pi^k$ reduces $k$ modulo $\operatorname{ord}(\pi)$ or modulo each cycle length independently. For $\sigma = (1, 2, 3, 4)(5, 6, 7) \in \mathcal S_7$ ($\operatorname{ord}(\sigma) = \operatorname{lcm}(4, 3) = 12$):
+- $\sigma^{50}$ uses $50 \equiv_4 2$ and $50 \equiv_3 2$, stepping twice in each cycle to give $(1, 3)(2, 4)(5, 7, 6)$.
+- $\sigma^{11} = \sigma^{-1} = (1, 4, 3, 2)(5, 7, 6)$.
+
+## 4. Linear systems over $\mathbb Z_p$ and generator power tables
+
+For prime $p$, every nonzero residue in $\mathbb Z_p$ has a multiplicative inverse, making $(\mathbb Z_p, +_p, \cdot_p, 0, 1)$ a **field**. Standard **Gaussian elimination**—swapping equations, adding multiples of one equation to another, and scaling by nonzero elements of $\mathbb Z_p^*$—is completely reversible and preserves the exact solution set, replacing division by $c$ with multiplication by $c^{-1} \bmod p$.
+
+**Worked example over $\mathbb Z_7$:** Solve $2x + 3y \equiv_7 1$ and $4x + y \equiv_7 2$. Subtract twice the first equation from the second to get $-5y \equiv_7 0$, i.e. $2y \equiv_7 0$. Multiplying by $2^{-1} \equiv_7 4$ yields $y \equiv_7 0$. Back-substituting gives $2x \equiv_7 1 \implies x \equiv_7 4$. Check: $2(4) + 3(0) \equiv_7 1$ and $4(4) + 0 \equiv_7 2$.
+
+### Using a generator power table
+
+For every prime $p$, $(\mathbb Z_p^*, \cdot_p, 1)$ is **cyclic** of order $p - 1$: some generator $g$ produces every nonzero residue as $a_i = g^i \bmod p$ ($i \in [p - 1]$, with $a_{p - 1} = 1$). Given the table $(a_1, \dots, a_{p - 1})$, multiplication and inversion become index arithmetic modulo $p - 1$:
+- **Multiply:** $a_i \cdot_p a_j = a_r$, where $r = (i + j) \bmod (p - 1)$ (reading $0$ as $p - 1$).
+- **Invert:** $a_i^{-1} = a_{(p - 1) - i}$ for $1 \le i < p - 1$ (and $a_{p - 1}^{-1} = 1$).
+
+Test on $\mathbb Z_7^*$ with $g = 3$, giving $(a_1, \dots, a_6) = (3, 2, 6, 4, 5, 1)$: inverting $2 = a_2$ reads $a_{6 - 2} = a_4 = 4$; multiplying $5 \cdot_7 4 = a_5 \cdot_7 a_4$ adds $5 + 4 = 9 \equiv_6 3$ to read $a_3 = 6$; and solving $5x \equiv_7 6$ gives $x = a_3 \cdot_7 a_5^{-1} = a_3 \cdot_7 a_1 = a_4 = 4$.

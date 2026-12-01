@@ -105,14 +105,14 @@ const PRESETS: Preset[] = [
     c: 4,
   },
   {
-    key: 'unit-24',
+    key: 'unit-26',
     label: (
       <>
-        Inverse: <Tex math="17x \equiv_{24} 1" />
+        Inverse: <Tex math="11x \equiv_{26} 1" />
       </>
     ),
-    a: 17,
-    n: 24,
+    a: 11,
+    n: 26,
     c: 1,
   },
   {
@@ -336,11 +336,11 @@ export const Ch12EeaAndModularLab: React.FC = () => {
               <button type="button" className="ctrl-btn" onClick={() => setU2((v) => modPos(v - 1, m2))}>-1</button>
               <button type="button" className="ctrl-btn" onClick={() => setU2((v) => modPos(v + 1, m2))}>+1</button>
             </div>
-            <button type="button" className="ctrl-btn" onClick={() => { setM1(10); setU1(9); setM2(9); setU2(4); }}>
-              Sheet 11: <Tex math="(9 \bmod 10,\; 4 \bmod 9)" />
+            <button type="button" className="ctrl-btn" onClick={() => { setM1(5); setU1(2); setM2(7); setU2(3); }}>
+              CRT: <Tex math="(2 \bmod 5,\; 3 \bmod 7)" />
             </button>
-            <button type="button" className="ctrl-btn" onClick={() => { setM1(7); setU1(6); setM2(11); setU2(5); }}>
-              Sheet 11: <Tex math="(6 \bmod 7,\; 5 \bmod 11)" />
+            <button type="button" className="ctrl-btn" onClick={() => { setM1(9); setU1(4); setM2(8); setU2(1); }}>
+              CRT: <Tex math="(4 \bmod 9,\; 1 \bmod 8)" />
             </button>
           </div>
 

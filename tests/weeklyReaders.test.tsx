@@ -67,11 +67,11 @@ test('all 14 weekly readers match sheet order, provisional markers, assets, and 
     expect(Boolean(reader.provisional)).toBe(checkpoint.sourceYear === 2025);
     expect(review.homework.length).toBeGreaterThan(0);
 
-    // Stay concise enough for a 60-90 minute session (<= 2h cap)
+    // Stay concise enough for a 60-90 minute session (<= 2h cap) without compressing explanations
     const raw = readFileSync(`src/chapters/weeks/${reader.id}.md`, 'utf8');
     const wordCount = raw.trim().split(/\s+/).length;
     expect(wordCount, `${reader.id} word count`).toBeGreaterThan(700);
-    expect(wordCount, `${reader.id} word count`).toBeLessThan(2100);
+    expect(wordCount, `${reader.id} word count`).toBeLessThan(2800);
     expect(raw, `${reader.id} must not leak raw PDF page citations`).not.toMatch(/PDF\s+pp?\./i);
     expect(raw, `${reader.id} must stay within the closed course universe`).not.toMatch(/Hammack/i);
 
@@ -192,16 +192,39 @@ test('forensic audit math, notation, and KV-map fixes stay enforced across weeks
   expect(week02).not.toContain('intersection binds tighter than union');
   // Week 9: Eulerian cycles visit all vertices (no "ignoring isolated vertices" exception)
   expect(week09.toLowerCase()).not.toContain('ignoring isolated vertices');
-  // Week 10: official two-pass EEA table
-  expect(week10).toContain('\\lfloor b/a \\rfloor');
-  // Week 11 & Ch 13: exact square-root counts for 2^a and Gauss's 4p failure case
-  expect(week11).toContain('2^{r+2}');
+  // Week 10: official two-pass EEA table (without spoiling Sheet 10's (17, 24) exercise)
+  expect(week10).toMatch(/\\lfloor\s*b\s*\/\s*a\s*\\rfloor/);
+  expect(week10).not.toContain('ch12_eea_bezout.mp4');
+  // Ch 13: exact square-root counts for 2^a and Gauss's 4p failure case
   expect(ch13).toContain('4p');
   expect(ch13).toContain('2^{r+2}');
+  // Week 11: stays lecture-first without spoiling Sheet 11's square-root table or S_n exponent
+  expect(week11).not.toContain('2^{r+2}');
+  expect(week11).not.toContain('\\lambda_{S_n}');
   // Week 13: DPLL uses empty clause set / empty clause, never resolution box symbol
   expect(week13).not.toContain('\\square');
   // Ch 4: no raw LaTeX string rendered outside <Tex>
   expect(ch04).not.toContain('Matrix M_R characterization');
+  // Ch 12 lab: no sheet-numbered presets
+  const ch12Lab = readFileSync('src/components/visuals/Ch12EeaAndModularLab.tsx', 'utf8');
+  expect(ch12Lab).not.toContain('Sheet 11:');
+  // Weekly readers never embed preset-spoiling labs or sheet-solving Manim clips
+  const forbiddenWeeklyBlocks = [
+    '::: lab ch01',
+    '::: lab relation_closure',
+    '::: lab relation_properties',
+    '::: lab ch12',
+    'ch05_infix_bounds.mp4',
+    'ch06_permutation_cycles.mp4',
+    'ch12_eea_bezout.mp4',
+  ];
+  for (const reader of WEEKLY_READERS) {
+    const raw = readFileSync(`src/chapters/weeks/${reader.id}.md`, 'utf8');
+    for (const forbidden of forbiddenWeeklyBlocks) {
+      expect(raw, `${reader.id} must not embed ${forbidden}`).not.toContain(forbidden);
+    }
+    expect(raw, `${reader.id} must not mention Sheet/Homework/Tutorial in prose`).not.toMatch(/\b(Sheet\s+\d+|Homework|Tutorial)\b/i);
+  }
   // Sheet 8 & Sheet 11 & Sheet 12 fixes
   expect(sheet08).not.toContain('connected component of size $7$ plus $v_1$');
   expect(sheet11).not.toContain('\\lambda(\\mathbb Z_{24}^*)');

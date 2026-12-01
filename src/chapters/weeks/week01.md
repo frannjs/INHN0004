@@ -1,90 +1,160 @@
-Propositional connectives, truth tables, syntax trees, valid inferences, quantifiers, syllogisms, and basic proof structures form the formal language used throughout the course.
+Propositional connectives, truth tables, syntax trees, Venn diagrams, deductive inferences, restricted quantifiers, syllogisms, and basic proof structures form the formal language of discrete mathematics.
 
-## 1. Connectives, precedence, and testing equivalences
+## 1. Propositions, connectives, and truth tables
 
-Consider the rule: *“If a submission is late ($A$), then it loses one point ($B$).”* The conditional $A \to B$ is false in only one case: when the hypothesis $A$ is true ($T$) and the conclusion $B$ is false ($F$). Whenever $A$ is false, $A \to B$ is true.
+A **proposition** is the content of a declarative sentence that is either true ($T$) or false ($F$) in a given situation. Questions (*"Did the file arrive?"*) and commands (*"Submit before midnight"*) are not propositions because they assert no truth value. Truth values $T$ and $F$ are kept distinct from the numbers $1$ and $0$ so that logical truth is never confused with arithmetic.
 
-Truth tables list assignments in ascending binary order (`F, F` up to `T, T`), including **exclusive-or** ($A \oplus B$, true when $A$ and $B$ differ):
+Natural language exhibits both **semantic ambiguity** (*"I saw a bat"*) and **syntactic ambiguity** (*"I saw a man on the hill with a telescope"*). Formal mathematics removes semantic ambiguity through **definitions** and removes syntactic ambiguity through **parentheses** that specify exact grouping.
 
-| $A$ | $B$ | $\neg A$ | $A \land B$ | $A \lor B$ | $A \to B$ | $A \leftrightarrow B$ | $A \oplus B$ |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| $F$ | $F$ | $T$ | $F$ | $F$ | $T$ | $T$ | $F$ |
-| $F$ | $T$ | $T$ | $F$ | $T$ | $T$ | $F$ | $T$ |
-| $T$ | $F$ | $F$ | $F$ | $T$ | $F$ | $F$ | $T$ |
-| $T$ | $T$ | $F$ | $T$ | $T$ | $T$ | $T$ | $F$ |
+Replacing concrete propositions by placeholders $A, B, C, \dots$ produces a **propositional form**. With two variables $A$ and $B$, all situations fall into four classes: $C_0$ ($F, F$), $C_1$ ($F, T$), $C_2$ ($T, F$), and $C_3$ ($T, T$). Six standard **connectives** combine truth values: negation (`not`, $\neg$), conjunction (`and`, $\land$), inclusive disjunction (`or`, $\lor$), the material conditional (`if-then`, $\to$), the biconditional (`iff`, $\leftrightarrow$), and exclusive-or (`either-or`, $\oplus$).
 
-Four core rules govern evaluation and rewriting:
-- **Precedence:** Negation ($\neg$, `not`) binds strongest, so $\neg A \land B$ means $(\neg A) \land B$. All mixed binary connectives require explicit brackets.
-- **Semantic classification:** A formula is **valid** (a tautology) if every row is $T$, **satisfiable** if at least one row is $T$, and **unsatisfiable** if every row is $F$. Two formulas are **equivalent** when their truth columns agree on every row.
-- **Core equivalences:** $A \to B$ is equivalent to $\neg A \lor B$ and to its **contrapositive** $\neg B \to \neg A$ (not to its converse $B \to A$, which disagrees at $(F,T)$). Exclusive-or satisfies $A \oplus B \equiv \neg(A \leftrightarrow B) \equiv (A \lor B) \land \neg(A \land B)$. **De Morgan's laws** state $\neg(A \land B) \equiv \neg A \lor \neg B$ and $\neg(A \lor B) \equiv \neg A \land \neg B$.
-- **Custom connectives:** Any connective defined by a truth table—such as $A \,\mathrm{nand}\, B \equiv \neg(A \land B)$ or $A \,\mathrm{nor}\, B \equiv \neg(A \lor B)$—is evaluated column by column from its table just like $\land$ or $\lor$.
+Consider the rule: *"If a submission is late ($A$), then it loses one point ($B$)."* Only one case breaks this rule: a late submission ($A=T$) that loses no point ($B=F$). Whenever $A=F$, the rule imposes no restriction on $B$ and evaluates to $T$. In $A\to B$, $A$ is the **antecedent** and $B$ is the **consequent**. Truth tables list assignments in ascending binary order from $(F,F)$ to $(T,T)$:
 
-::: lab ch01
-:::
+|$A$|$B$|$\neg A$|$A\land B$|$A\lor B$|$A\to B$|$A\leftrightarrow B$|$A\oplus B$|
+|---|---|---|---|---|---|---|---|
+|$F$|$F$|$T$|$F$|$F$|$T$|$T$|$F$|
+|$F$|$T$|$T$|$F$|$T$|$T$|$F$|$T$|
+|$T$|$F$|$F$|$F$|$T$|$F$|$F$|$T$|
+|$T$|$T$|$F$|$T$|$T$|$T$|$T$|$F$|
 
-## 2. Syntax trees, subformula columns, and Venn diagrams
+Four conventions govern evaluation and comparison:
+- **Precedence:** Exactly one precedence rule applies: **negation ($\neg$, `not`) binds strongest**, so $\neg A\land B$ means $(\neg A)\land B$. Mixed binary connectives always require explicit parentheses.
+- **Semantic classification:** A propositional form is **satisfiable** if at least one row yields $T$ (otherwise **unsatisfiable**), and **valid** (a tautology) if every row yields $T$ (otherwise **invalid**).
+- **Semantic equivalence (synonymy):** Two forms over the same variables are **semantically equivalent** (synonymous) when their final truth columns match on every row. Evaluate compound forms by adding one intermediate column per subformula from innermost brackets outward.
+- **Sufficient and necessary conditions:** When *"if $A$, then $B$"* is valid across a domain, $A$ is **sufficient** for $B$ and $B$ is **necessary** for $A$. For real $x$, $x/2\in\mathbb Z$ suffices for $x\in\mathbb Z$, whereas the converse fails at $x=1$; restricting to $x\in 2\mathbb Z$ makes both directions valid (sufficient and necessary).
 
-A **syntax tree** shows the structure of a formula: the **root** is the outermost connective evaluated last, binary connectives have left and right children, $\neg$ has one child, and the **leaves** are atomic variables. For $((A \land \neg B) \to C)$, the root is $\to$, its right child is $C$, and its left child is $\land$ with children $A$ and $\neg$ (whose child is $B$).
+For example, compare $A\to B$ with $\neg(A\land\neg B)$ and with the converse $B\to A$:
 
-To evaluate a multi-variable formula systematically, write one subformula column directly beneath each connective, working from the leaves upward until the root column is filled. For three variables $A, B, C$, the $2^3 = 8$ rows correspond bijectively to the $8$ disjoint regions of a $3$-circle Venn diagram (inside circle $A$ for $A = T$, outside for $A = F$; outside all three circles is $FFF$, the central overlap is $TTT$). Shading the regions where the root evaluates to $T$ represents the formula geometrically.
+|$A$|$B$|$\neg B$|$A\land\neg B$|$\neg(A\land\neg B)$|$A\to B$|$B\to A$|
+|---|---|---|---|---|---|---|
+|$F$|$F$|$T$|$F$|$T$|$T$|$T$|
+|$F$|$T$|$F$|$F$|$T$|$T$|$F$|
+|$T$|$F$|$T$|$T$|$F$|$F$|$T$|
+|$T$|$T$|$F$|$F$|$T$|$T$|$T$|
+
+The columns for $\neg(A\land\neg B)$ and $A\to B$ agree on all four rows (they are synonymous), whereas $B\to A$ disagrees on $(F,T)$ and $(T,F)$.
+
+## 2. Syntax trees, multi-variable tables, and Venn diagrams
+
+Matching parentheses inside a formula define a rooted **syntax tree**:
+- The **leaves** are atomic variables ($A, B, C, \dots$).
+- Each unary $\neg$ node has **one** child; each binary connective has a **left** child and a **right** child.
+- The **root** is the outermost connective, evaluated **last**.
+
+Take the ternary conditional *"if $A$, then $B$, else $C$"*, written
+
+$$
+((A \to B) \land ((\neg A) \to C)).
+$$
+
+Its root is $\land$. Its left child is $\to$ with leaves $A$ and $B$. Its right child is $\to$, whose left child is $\neg$ (with child $A$) and whose right child is $C$. Stripping outer brackets splits each internal node into its children.
 
 ::: manim ch01_formula_trees.mp4 | Evaluating a syntax tree from leaves to root
 Truth values enter at the variable leaves and combine upward through each connective node to determine the root value.
 :::
 
-## 3. Proving or refuting an inference
+For three variables $A, B, C$, list all $2^3=8$ rows in ascending binary order from $(F,F,F)$ to $(T,T,T)$ and compute one column per connective from leaves up to the root:
 
-An **inference** with premises $P_1, \dots, P_m$ and conclusion $C$ is **valid** ($P_1, \dots, P_m \models C$) if the conditional $(P_1 \land \dots \land P_m) \to C$ is valid—that is, no truth assignment makes every premise $T$ and $C$ equal to $F$.
+|$A$|$B$|$C$|$A\to B$|$\neg A$|$(\neg A)\to C$|$((A\to B)\land((\neg A)\to C))$|
+|---|---|---|---|---|---|---|
+|$F$|$F$|$F$|$T$|$T$|$F$|$F$|
+|$F$|$F$|$T$|$T$|$T$|$T$|$T$|
+|$F$|$T$|$F$|$T$|$T$|$F$|$F$|
+|$F$|$T$|$T$|$T$|$T$|$T$|$T$|
+|$T$|$F$|$F$|$F$|$F$|$T$|$F$|
+|$T$|$F$|$T$|$F$|$F$|$T$|$F$|
+|$T$|$T$|$F$|$T$|$F$|$T$|$T$|
+|$T$|$T$|$T$|$T$|$F$|$T$|$T$|
+
+The root column returns $C$ whenever $A=F$ and $B$ whenever $A=T$.
+
+These $8$ rows map bijectively onto the $8$ disjoint regions of a three-circle **Venn diagram** inside a bounding box: inside circle $A$ encodes $A=T$, outside encodes $A=F$, and similarly for $B$ and $C$. The region outside all three circles is $(F,F,F)$; the three single-circle crescents are $(T,F,F)$, $(F,T,F)$, $(F,F,T)$; the three pairwise overlaps excluding the third circle are $(T,T,F)$, $(T,F,T)$, $(F,T,T)$; and the central triple overlap is $(T,T,T)$. Shading every region whose row evaluates to $T$ represents the formula geometrically—for $((A\to B)\land((\neg A)\to C))$, the shaded regions are the portion of $C$ outside $A$ together with the overlap of $A$ and $B$.
+
+## 3. Deductive inferences and proving or refuting validity
+
+A **deductive inference** separates **premises** $P_1, \dots, P_m$ above a horizontal bar from a **conclusion** $C$ below:
+
+$$
+\frac{P_1 \qquad \cdots \qquad P_m}{C}
+$$
+
+The inference is **valid** ($P_1, \dots, P_m \models C$) iff the conditional
+
+$$
+((P_1 \land \dots \land P_m) \to C)
+$$
+
+is valid—meaning no situation makes every premise $T$ while making $C$ equal to $F$. Premise order does not matter, extra premises preserve validity, and contradictory premises make every conclusion follow vacuously.
+
+For quantifier-free propositional forms with $k$ variables, a truth table lists all $2^k$ combinations of truth values for those variables and computes the resulting truth value of the compound form on every row.
 
 ::: outline Deciding an inference $P_1, \dots, P_m \models C$
-- **Proof of validity:** Assume an assignment makes all $P_1, \dots, P_m$ true and deduce $C = T$; equivalently, assume $C = F$ together with every $P_i = T$ and derive a contradiction.
-- **Disproof of validity:** Exhibit one explicit truth assignment making every premise $T$ and $C$ equal to $F$.
+- **Truth-table proof:** Build the table for $((P_1 \land \dots \land P_m) \to C)$. All $T$ in the final column proves validity; any $F$ refutes it.
+- **Semantic proof:** Assume a situation where all $P_1, \dots, P_m$ are $T$ (otherwise the conditional holds automatically) and deduce $C=T$ from the connective definitions—or assume also $C=F$ and derive a contradiction.
+- **Disproof:** Give one explicit truth assignment making every premise $T$ and $C$ equal to $F$.
 :::
 
-The seven standard inference rules are:
-1. **Modus ponens:** $A,\; A \to B \models B$.
-2. **Modus tollens:** $\neg B,\; A \to B \models \neg A$ (if $B=F$ and $A\to B = T$, then $A$ cannot be $T$).
-3. **Disjunctive syllogism (modus tollendo ponens):** $A \lor B,\; \neg A \models B$.
-4. **Chaining (hypothetical syllogism / conditional resolution):** $A \to B,\; B \to C \models A \to C$. In disjunctive form $\neg A \lor B,\; \neg B \lor C \models \neg A \lor C$, this is propositional **resolution**, eliminating $B$ against $\neg B$.
-5. **Case distinction:** $A \to C,\; B \to C,\; A \lor B \models C$.
-6. **Contraposition:** $A \to B \models \neg B \to \neg A$.
-7. **Proof by contradiction:** $\neg A \to B,\; \neg A \to \neg B \models A$ (if $A = F$, then $\neg A = T$ forces $B$ to be both $T$ and $F$).
+**Worked example 1 (modus ponens, valid):** From premises $A\to B$ and $A$, conclude $B$. Evaluating $(((A\to B)\land A)\to B)$:
 
-By contrast, *affirming the consequent* ($A \to B,\; B \models A$) is invalid: setting $A = F, B = T$ makes both premises $T$ while $A = F$.
+|$A$|$B$|$A\to B$|$(A\to B)\land A$|$((A\to B)\land A)\to B$|
+|---|---|---|---|---|
+|$F$|$F$|$T$|$F$|$T$|
+|$F$|$T$|$T$|$F$|$T$|
+|$T$|$F$|$F$|$F$|$T$|
+|$T$|$T$|$T$|$T$|$T$|
 
-::: practice Proof by cases on integers
-Prove that for every integer $q \in \mathbb N$ not divisible by $2$, $q^2 - 1$ is divisible by $4$.
-::: hint
-Split into remainder cases modulo $2$ (here only the odd case $q = 2k + 1$ applies) and expand $q^2 - 1$.
-::: answer
-Because $2 \nmid q$, write $q = 2k + 1$ for some $k \in \mathbb N_0$. Then $q^2 - 1 = (2k + 1)^2 - 1 = 4k^2 + 4k = 4(k^2 + k)$. Since $k^2 + k \in \mathbb N_0$, we conclude $4 \mid (q^2 - 1)$. (For divisibility by $3$ with $3 \nmid q$, split into $q = 3k + 1$ and $q = 3k + 2$, or factor $q^2 - 1 = (q - 1)(q + 1)$.)
-:::
+Every row yields $T$. Semantically: if $A=T$ and $A\to B=T$, the sole failure row $(T,F)$ is excluded, forcing $B=T$.
 
-## 4. Quantifiers, syllogisms, and quantifier order
+**Worked example 2 (affirming the consequent, invalid):** From premises $A\to B$ and $B$, conclude $A$. Setting $A=F$ and $B=T$ makes both premises $T$ while $A=F$, refuting validity in one step.
 
-Over a domain $D$, $\forall x \in D : P(x)$ holds when every object in $D$ satisfies $P$ (proved for an arbitrary $x \in D$; disproved by one counterexample $x_0$ with $\neg P(x_0)$), while $\exists x \in D : P(x)$ holds when some witness $x_0 \in D$ satisfies $P$ (proved by exhibiting $x_0$; disproved by showing $\neg P(x)$ for every $x \in D$). Negation swaps quantifiers:
+## 4. Predicates, restricted quantifiers, and Aristotelian syllogisms
+
+A **predicate** $P(x)$ describes a property of an object $x$ over a domain $D$. Binding $x$ yields a quantified statement: $\forall x\in D: P(x)$ holds when every $d\in D$ satisfies $P(d)$ (refuted by one **counterexample** $d$ with $\neg P(d)$), while $\exists x\in D: P(x)$ holds when some **witness** $d\in D$ satisfies $P(d)$ (refuted by showing $\neg P(x)$ for all $x\in D$). Renaming a bound variable throughout its scope ($x\mapsto y$ or $z$) leaves meaning unchanged. Negation swaps quantifiers:
 
 $$
 \neg(\forall x \in D : P(x)) \;\equiv\; \exists x \in D : \neg P(x), \qquad
 \neg(\exists x \in D : P(x)) \;\equiv\; \forall x \in D : \neg P(x).
 $$
 
-**Aristotelian syllogisms** use four restricted forms:
-- *All $P$ are $Q$:* $\forall x\,(P(x) \to Q(x))$ (circle $P$ inside $Q$).
-- *No $P$ are $Q$:* $\forall x\,(P(x) \to \neg Q(x))$ ($P$ and $Q$ disjoint).
-- *Some $P$ are $Q$:* $\exists x\,(P(x) \land Q(x))$ (a point in $P \cap Q$).
-- *Some $P$ are not $Q$:* $\exists x\,(P(x) \land \neg Q(x))$ (a point in $P \setminus Q$).
+**Aristotelian syllogisms** use four **restricted quantifier** forms over predicates $P, Q$:
+
+|Natural language|Restricted form|Symbolic form|Euler diagram|
+|---|---|---|---|
+|All $P$ are $Q$|$\text{for all }x\text{ with }P(x): Q(x)$|$\forall x\,(P(x)\to Q(x))$|$P$ inside $Q$|
+|No $P$ are $Q$|$\text{for all }x\text{ with }P(x): \neg Q(x)$|$\forall x\,(P(x)\to \neg Q(x))$|$P$ and $Q$ disjoint|
+|Some $P$ are $Q$|$\text{exists }x\text{ with }P(x): Q(x)$|$\exists x\,(P(x)\land Q(x))$|Dot in $P\cap Q$|
+|Some $P$ are not $Q$|$\text{exists }x\text{ with }P(x): \neg Q(x)$|$\exists x\,(P(x)\land \neg Q(x))$|Dot in $P$ outside $Q$|
+
+Universal restriction pairs with $\to$, whereas existential restriction pairs with $\land$.
 
 ::: manim ch01_euler_inference.mp4 | Proving a syllogism versus building a countermodel
 A valid syllogism forces the conclusion in every Euler diagram satisfying the premises; one legal diagram violating the conclusion refutes it.
 :::
 
-Two rules govern syllogism proofs and countermodels:
-1. **Fresh witnesses and existential import:** When instantiating $\exists x\,P(x)$, introduce a fresh, unused name $d$ with $P(d)$ before applying universal premises to $d$. Without extra hypotheses, “All $P$ are $Q$” does not imply “Some $P$ are $Q$” because $P$ may be empty. When a problem explicitly assumes every predicate is nonempty (existential import), you may choose a witness $d$ in any named predicate (for example, from *All horses have hooves* and *No humans have hooves*, pick any human $h$: $h$ has no hooves, so $h$ is not a horse, proving *Some humans are not horses*).
-2. **Invalid syllogisms:** To disprove a syllogism, give a concrete universe (or Euler diagram) where every premise holds and the conclusion fails. If a verifying model is also requested, give a second universe where both premises and conclusion hold.
+Three standard arguments illustrate syllogistic proofs and refutations:
+1. **Universal chain (valid):** *All bandersnatches ($P$) are borogoves ($Q$); All borogoves ($Q$) are slithy ($R$) $\models$ All bandersnatches ($P$) are slithy ($R$).* Assume both premises and pick an arbitrary object $d$ with $P(d)$. Premise 1 yields $Q(d)$, and Premise 2 yields $R(d)$. Because $d$ was arbitrary, every $P$ is $R$ (circle $P$ sits inside $Q$, which sits inside $R$). Validity depends purely on logical form, not on the meanings of the words.
+2. **Existential plus universal (valid):** *Some pigs ($P$) can fly ($Q$); All pigs ($P$) are animals ($R$) $\models$ Some animals ($R$) can fly ($Q$).* From Premise 1, introduce a **fresh witness** $d$ satisfying $P(d)$ and $Q(d)$. Applying Premise 2 to $d$ yields $R(d)$, so $d$ witnesses *"some $R$ are $Q$"*.
+3. **Invalid syllogism:** *All pigs ($P$) can fly ($Q$); Miss Piggy ($d$) can fly ($Q(d)$) $\not\models$ Miss Piggy is a pig ($P(d)$).* Placing $P$ inside $Q$ and putting $d$ inside $Q$ outside $P$ satisfies both premises while falsifying the conclusion.
 
-**Quantifier order determines witness dependence.** On $\mathbb N_0 = \{0, 1, 2, \dots\}$:
-- $\forall x \in \mathbb N_0\;\exists y \in \mathbb N_0 : y > x$ is true ($y = x + 1$ may depend on $x$), whereas $\exists y \in \mathbb N_0\;\forall x \in \mathbb N_0 : y > x$ is false (no single $y$ exceeds $x = y$).
-- For $x \ge y$ on $\mathbb N_0$, both $\forall x\;\exists y\,(x \ge y)$ and $\exists y\;\forall x\,(x \ge y)$ are true because $y = 0$ is the least element of $\mathbb N_0$; over $\mathbb Z$, $\exists y\;\forall x\,(x \ge y)$ becomes false.
+Distinguish **vacuous truth** from **existential import**. Without extra hypotheses, *"All $P$ are $Q$"* holds vacuously when $P$ is empty, so universal premises alone never imply an existential conclusion. When a problem explicitly assumes **existential import**—that every named predicate holds for at least one object—a proof may choose a fresh witness $d$ satisfying any named predicate and apply the universal premises to $d$.
 
-The same dependence distinguishes continuity ($\forall x\;\forall \varepsilon > 0\;\exists \delta > 0 \dots$, where $\delta$ may depend on $x$ and $\varepsilon$) from uniform continuity ($\forall \varepsilon > 0\;\exists \delta > 0\;\forall x \dots$, where one $\delta$ must work for every $x$).
+## 5. Alternating quantifiers and foundational proof methods
+
+When two different quantifiers bind $P(x, y)$, **quantifier order determines witness dependence**:
+
+$$
+\forall x \in D\;\exists y \in D : P(x, y)
+\qquad\text{versus}\qquad
+\exists y \in D\;\forall x \in D : P(x, y).
+$$
+
+Read alternating quantifiers left to right as a two-player game. For $\forall$, an opponent chooses any value in $D$; for $\exists$, the prover chooses a value in $D$ knowing all earlier choices. In $\forall x\,\exists y: P(x,y)$, the witness $y$ may depend on $x$; in $\exists y\,\forall x: P(x,y)$, one **uniform witness** $y$ must work for every $x\in D$.
+
+- **Order changes truth:** Over $D=\mathbb Z$ with $P(x,y)$ defined as $x+y=0$, the claim $\forall x\in\mathbb Z\;\exists y\in\mathbb Z: x+y=0$ is **true** (choose $y=-x$, depending on $x$), whereas $\exists y\in\mathbb Z\;\forall x\in\mathbb Z: x+y=0$ is **false** (for any fixed $y$, the opponent picks $x=1-y$, giving $x+y=1\ne 0$). Domain properties matter as well: replacing $\mathbb Z$ by $\mathbb N_0 = \{0, 1, 2, \dots\}$ makes even the first claim false at $x=1$.
+- **Both orders hold:** Over $D=\mathbb R$ with $x\cdot y=0$, the uniform witness $y=0$ works for all $x\in\mathbb R$, making both $\exists y\,\forall x$ and $\forall x\,\exists y$ true. In general, $\exists y\,\forall x: P(x,y)$ always implies $\forall x\,\exists y: P(x,y)$, while the converse fails in general.
+
+Two foundational proof structures organize general mathematical arguments:
+- **Direct proof:** To prove $\forall x\in D: (P(x)\to Q(x))$, fix an arbitrary $x\in D$, assume $P(x)$, and deduce $Q(x)$.
+- **Proof by contradiction:** To prove $S$, assume $\neg S$ holds and derive both $B$ and $\neg B$ for some proposition $B$. For instance, to prove $\forall x\in\mathbb R: x^2\ne -1$, assume a witness $x_0\in\mathbb R$ satisfies $x_0^2=-1$; then $-1=x_0^2=|x_0^2|=|-1|=1$, contradicting $-1\ne 1$. Likewise, assuming $\sqrt{2}=m/n$ in lowest terms ($\gcd(m,n)=1$) yields $m^2=2n^2$, forcing $2$ to divide both $m$ and $n$, contradicting $\gcd(m,n)=1$.
+
+Proved statements are labeled by role: a **definition** fixes terminology, an **axiom** postulates a base property, a **lemma** is an auxiliary result, a **theorem** is a main result, a **corollary** follows directly from a prior result, and a **fact** is a brief elementary observation.
